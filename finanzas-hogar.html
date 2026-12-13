@@ -167,7 +167,7 @@
   .mzd .q{font-size:13.5px;font-weight:650}
   .mzd .c{font-size:12px;color:var(--muted);margin-top:2px}
   .mzd .m{font-size:13.5px;font-weight:700;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .mzd .acts{display:flex;gap:4px;align-items:center;margin-top:5px;justify-content:flex-end}
+  .mzd .acts{display:flex;gap:12px;align-items:center;margin-top:5px;justify-content:flex-end}
   .chk{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink);font-weight:600}
   .chk input{width:auto;margin:0}
   @media(max-width:600px){ .kpi .value{font-size:22px} header h1{font-size:17px} main{padding:16px 10px 60px} }
@@ -1509,6 +1509,12 @@ function mzS(){
 }
 const mzAct = () => mzS().cosechas.find(c=>c.id===mzS().activa) || null;
 
+/* ---- abonos de deudas ---- */
+const mzSumAb   = d => r2((Array.isArray(d.abonos)?d.abonos:[]).reduce((a,x)=>a+Number(x.monto||0),0));
+const mzAbonado = d => d.pagada ? r2(Number(d.monto||0)) : Math.min(r2(Number(d.monto||0)), mzSumAb(d));
+const mzResta   = d => r2(Number(d.monto||0) - mzAbonado(d));
+let mzAbonoAbierto = "";   /* id de la deuda que tiene abierto el cuadro para restar */
+
 function mzTot(cid){
   const M  = mzS();
   const c  = M.cosechas.find(x=>x.id===cid) || {};
@@ -1520,14 +1526,15 @@ function mzTot(cid){
   const pagado = r2(gastoAnot-fiado);
   const venta  = r2(vs.reduce((a,v)=>a+Number(v.monto||0),0));
   const qq     = r2(vs.reduce((a,v)=>a+Number(v.qq||0),0));
-  const dPend  = r2(ds.filter(d=>!d.pagada).reduce((a,d)=>a+Number(d.monto||0),0));
-  const dPag   = r2(ds.filter(d=>d.pagada).reduce((a,d)=>a+Number(d.monto||0),0));
+  /* cada deuda puede tener abonos: lo abonado ya cuenta como pagado, el resto sigue pendiente */
+  const dPag   = r2(ds.reduce((a,d)=>a+mzAbonado(d),0));
+  const dPend  = r2(ds.reduce((a,d)=>a+mzResta(d),0));
   const capital= r2(Number(c.capital||0));
   /* el total de gastos = lo anotado en la tabla + las deudas y compras ya pagadas */
   const gasto  = r2(gastoAnot + dPag);
   return {cos:c, gs, vs, ds, capital, gasto, gastoAnot, pagado, fiado, venta, qq, dPend, dPag,
     nFiados: gs.filter(g=>!g.pagado).length,
-    nDeudas: ds.filter(d=>!d.pagada).length,
+    nDeudas: ds.filter(d=>mzResta(d)>0).length,
     debo:     r2(dPend+fiado),
     efectivo: r2(capital+venta-pagado-dPag),
     utilidad: r2(venta-gasto),
@@ -1631,23 +1638,47 @@ function renderMaiz(){
   const ds = T.ds.filter(d=>!d.oculta).sort((a,b)=> (a.pagada?1:0)-(b.pagada?1:0)
     || String(b.fecha||"").localeCompare(String(a.fecha||"")) || a.persona.localeCompare(b.persona,"es"));
   const ocultas = T.ds.filter(d=>d.oculta);
-  const totOcultas = r2(ocultas.reduce((a,d)=>a+Number(d.monto||0),0));
-  $("#mzDeudas").innerHTML = (ds.length || ocultas.length) ? ds.map(d=>`
-    <div class="mzd">
+  const totOcultas = r2(ocultas.reduce((a,d)=>a+mzAbonado(d),0));
+  $("#mzDeudas").innerHTML = (ds.length || ocultas.length) ? ds.map(d=>{
+    const ab = mzAbonado(d), resta = mzResta(d);
+    const abs = (Array.isArray(d.abonos)?d.abonos:[]).slice().sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
+    const parcial = !d.pagada && ab>0;
+    return `
+    <div class="mzd" style="flex-wrap:wrap">
       <div>
         <div class="q">${esc(d.persona)}
-          <span class="badge ${d.pagada?"ok":"pag"}">${d.pagada?"Pagada":"Pendiente"}</span></div>
+          <span class="badge ${d.pagada?"ok":parcial?"late":"pag"}">${d.pagada?"Pagada":parcial?"Abonada":"Pendiente"}</span></div>
         <div class="c">${d.fecha?"📅 "+fechaCorta(d.fecha)+" · ":""}${esc(d.concepto||"Sin detalle")}</div>
         ${d.pagada&&d.fechaPago?`<div class="c" style="color:var(--ok)">Pagada el ${fechaCorta(d.fechaPago)}</div>`:""}
+        ${parcial?`<div class="c">De ${fmt(d.monto)} · ya restaste <b style="color:var(--ok)">${fmt(ab)}</b></div>`:""}
       </div>
       <div>
-        <div class="m" style="color:${d.pagada?"var(--muted)":"var(--bad)"}">${fmt(d.monto)}</div>
+        <div class="m" style="color:${d.pagada?"var(--muted)":"var(--bad)"}">${d.pagada?fmt(d.monto):(parcial?"Resta "+fmt(resta):fmt(d.monto))}</div>
         <div class="acts">
+          ${d.pagada?"":`<button class="lnk" data-mzdab="${d.id}">restar</button>`}
           <button class="lnk" data-mzdpag="${d.id}">${d.pagada?"marcar pendiente":"ya la pagué"}</button>
           <button class="iconbtn" data-mzddel="${d.id}" title="${d.pagada?"Quitar de la lista (sigue contando en los gastos)":"Eliminar"}">✕</button>
         </div>
       </div>
-    </div>`).join("") +
+      ${mzAbonoAbierto===d.id && !d.pagada ? `
+      <div class="rpwrap" style="flex-basis:100%;margin-top:8px">
+        <div class="formgrid" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">
+          <div><label>Monto a restar (L)</label><input id="mzabMonto" type="text" inputmode="decimal" placeholder="Máx. ${num(resta)}"></div>
+          <div><label>Fecha</label><input id="mzabFch" type="date" value="${hoyISO()}"></div>
+          <div class="row" style="gap:6px">
+            <button class="btn sm" data-mzabok="${d.id}">Restar</button>
+            <button class="btn ghost sm" data-mzabx="1">Cancelar</button>
+          </div>
+        </div>
+      </div>` : ""}
+      ${abs.length ? `
+      <div style="flex-basis:100%;margin-top:6px">
+        ${abs.map(x=>`<div class="c" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <span>− ${fmt(x.monto)} · ${fechaCorta(x.fecha)}</span>
+          <button class="iconbtn" data-mzabdel="${d.id}|${x.id}" title="Borrar este abono" style="font-size:12px">✕</button>
+        </div>`).join("")}
+      </div>` : ""}
+    </div>`;}).join("") +
     (ocultas.length ? `<div class="note" style="margin-top:8px">${ocultas.length} pagada(s) quitada(s) de la lista
        (${fmt(totOcultas)}) siguen contando en los gastos.</div>` : "") +
     `<div style="margin-top:8px;border-top:1px solid var(--line)">
@@ -1666,9 +1697,50 @@ function renderMaiz(){
   $$("#mzDeudas [data-mzdpag]").forEach(b=>b.addEventListener("click",()=>{
     const d = mzS().deudas.find(x=>x.id===b.dataset.mzdpag); if(!d) return;
     d.pagada = !d.pagada;
-    if(d.pagada) d.fechaPago = hoyISO(); else delete d.fechaPago;
+    if(d.pagada) d.fechaPago = hoyISO();
+    else {
+      delete d.fechaPago;
+      /* si se había pagado completa con abonos, al volver a pendiente se quita el último abono */
+      if(Array.isArray(d.abonos) && d.abonos.length && mzSumAb(d) >= Number(d.monto||0)) d.abonos.pop();
+    }
+    mzAbonoAbierto = "";
     save(); renderMaiz();
     toast(d.pagada ? "Deuda marcada como pagada" : "Deuda pendiente otra vez");
+  }));
+  /* restar (abonar) cualquier monto a una deuda */
+  $$("#mzDeudas [data-mzdab]").forEach(b=>b.addEventListener("click",()=>{
+    mzAbonoAbierto = mzAbonoAbierto===b.dataset.mzdab ? "" : b.dataset.mzdab;
+    renderMaiz();
+    const inp = $("#mzabMonto"); if(inp) inp.focus();
+  }));
+  const mzabX = $("#mzDeudas [data-mzabx]");
+  if(mzabX) mzabX.addEventListener("click",()=>{ mzAbonoAbierto=""; renderMaiz(); });
+  const mzabOk = $("#mzDeudas [data-mzabok]");
+  if(mzabOk){
+    const hacer = ()=>{
+      const d = mzS().deudas.find(x=>x.id===mzabOk.dataset.mzabok); if(!d) return;
+      const resta = mzResta(d);
+      const monto = r2(parseL($("#mzabMonto").value));
+      if(!(monto>0)){ toast("Escribe cuánto vas a restar"); $("#mzabMonto").focus(); return; }
+      if(monto>resta){ toast("No puedes restar más de "+fmt(resta)); $("#mzabMonto").focus(); return; }
+      if(!Array.isArray(d.abonos)) d.abonos = [];
+      const fch = $("#mzabFch").value || hoyISO();
+      d.abonos.push({id:id(), fecha:fch, monto});
+      if(mzSumAb(d) >= Number(d.monto||0)){ d.pagada = true; d.fechaPago = fch; }
+      mzAbonoAbierto = "";
+      save(); renderMaiz();
+      toast(d.pagada ? "Deuda pagada completa" : "Restaste "+fmt(monto)+" · quedan "+fmt(mzResta(d)));
+    };
+    mzabOk.addEventListener("click",hacer);
+    $("#mzabMonto").addEventListener("keydown",e=>{ if(e.key==="Enter") hacer(); });
+  }
+  $$("#mzDeudas [data-mzabdel]").forEach(b=>b.addEventListener("click",()=>{
+    const [did,aid] = b.dataset.mzabdel.split("|");
+    const d = mzS().deudas.find(x=>x.id===did); if(!d || !Array.isArray(d.abonos)) return;
+    if(!confirm("¿Borrar este abono? Ese monto vuelve a quedar pendiente.")) return;
+    d.abonos = d.abonos.filter(x=>x.id!==aid);
+    if(d.pagada && mzSumAb(d) < Number(d.monto||0) && d.abonos.length){ d.pagada = false; delete d.fechaPago; }
+    save(); renderMaiz(); toast("Abono borrado");
   }));
   $$("#mzDeudas [data-mzddel]").forEach(b=>b.addEventListener("click",()=>{
     const d = mzS().deudas.find(x=>x.id===b.dataset.mzddel); if(!d) return;
@@ -1677,6 +1749,13 @@ function renderMaiz(){
       if(!confirm("¿Quitar esta deuda pagada de la lista?\nEl monto seguirá contando en los gastos de la cosecha.")) return;
       d.oculta = true;
       save(); renderMaiz(); toast("Quitada de la lista · sigue contando en los gastos");
+      return;
+    }
+    if(mzAbonado(d)>0){
+      /* tiene abonos: lo ya pagado sigue contando, solo se borra lo que faltaba */
+      if(!confirm("Esta deuda ya tiene "+fmt(mzAbonado(d))+" abonados.\nSe quitará de la lista y lo abonado seguirá contando en los gastos. ¿Continuar?")) return;
+      d.monto = mzAbonado(d); d.pagada = true; d.fechaPago = d.fechaPago || hoyISO(); d.oculta = true;
+      save(); renderMaiz(); toast("Quitada · lo abonado sigue en los gastos");
       return;
     }
     if(!confirm("¿Eliminar esta deuda?")) return;
@@ -1894,8 +1973,8 @@ $("#mzCsv").addEventListener("click",()=>{
     ["GASTOS"], ["Fecha","En que","Detalle","Estado","A quien","Monto"]
   ].concat(T.gs.slice().sort((a,b)=>a.fecha<b.fecha?-1:1)
       .map(g=>[g.fecha,g.cat,g.desc,g.pagado?"Pagado":"Fiado",g.quien||"",Number(g.monto||0)]))
-   .concat([[], ["DEUDAS"], ["Fecha","Persona","Concepto","Estado","Fecha de pago","Monto"]])
-   .concat(T.ds.map(d=>[d.fecha||"",d.persona,d.concepto,d.pagada?"Pagada":"Pendiente",d.fechaPago||"",Number(d.monto||0)]))
+   .concat([[], ["DEUDAS"], ["Fecha","Persona","Concepto","Estado","Fecha de pago","Monto","Abonado","Resta"]])
+   .concat(T.ds.map(d=>[d.fecha||"",d.persona,d.concepto,d.pagada?"Pagada":(mzAbonado(d)>0?"Abonada":"Pendiente"),d.fechaPago||"",Number(d.monto||0),mzAbonado(d),mzResta(d)]))
    .concat([[], ["VENTAS"], ["Fecha","Comprador","Quintales","Precio","Total"]])
    .concat(T.vs.slice().sort((a,b)=>a.fecha<b.fecha?-1:1)
       .map(v=>[v.fecha,v.comprador,Number(v.qq||0),Number(v.precio||0),Number(v.monto||0)]));
