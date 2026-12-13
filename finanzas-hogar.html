@@ -188,6 +188,72 @@
   .tasabox input{padding:6px 8px;text-align:right;font-weight:650}
   .monsel{width:auto;padding:4px 6px;font-size:11.5px;border-radius:7px;margin-top:6px}
   .conv{font-size:11px;color:var(--muted);margin-top:4px;text-align:right;white-space:nowrap}
+  /* ----- pagos del mes ----- */
+  .pgsum{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13px;margin-bottom:7px}
+  .pgsum b{font-size:15px}
+  .pgstats{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0 4px}
+  .pggrp{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;margin:14px 0 4px;color:var(--muted)}
+  .pggrp.vencido{color:var(--bad)} .pggrp.pronto{color:var(--warn)} .pggrp.pagado{color:var(--ok)}
+  .pgrow{display:grid;grid-template-columns:34px 1fr auto auto;gap:4px 10px;align-items:center;
+    padding:9px 10px;border:1px solid var(--line);border-radius:11px;margin-bottom:7px;background:var(--soft2)}
+  .pgrow.vencido{border-color:#6b2e33;background:var(--bad-soft)}
+  .pgrow.pronto{border-color:#6b5022;background:var(--warn-soft)}
+  .pgrow.pagado{opacity:.78}
+  .pgico{font-size:19px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;
+    background:var(--soft);border-radius:9px}
+  .pgtx b{font-size:13.5px;display:block}
+  .pgtx small{font-size:11.5px;color:var(--muted)}
+  .pgrow.vencido .pgtx small{color:#f19a9a} .pgrow.pronto .pgtx small{color:#f3c47c}
+  .pgm{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13.5px}
+  .pgac{display:flex;align-items:center;gap:2px}
+  .pgok{background:var(--ok-soft);color:var(--ok);border:1px solid #25603e;border-radius:8px;padding:6px 10px;
+    font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit}
+  .pgok:hover{filter:brightness(1.2)}
+  .pgpay{grid-column:1/-1;margin-top:6px;padding:10px;border-radius:9px;background:var(--card);border:1px solid var(--line)}
+  .pgform{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  .pgform summary{cursor:pointer;color:var(--brand);font-weight:650;font-size:13.5px;list-style:none}
+  .pgform summary::-webkit-details-marker{display:none}
+  .pgchips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+  .chipb{background:var(--soft);border:1px solid var(--line);color:var(--ink);border-radius:20px;padding:6px 11px;
+    font-size:12.5px;cursor:pointer;font-family:inherit}
+  .chipb:hover{border-color:var(--brand)}
+  /* ----- balance: tarjetas tipo banco ----- */
+  .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+  .acard{background:var(--soft2);border:1px solid var(--line);border-radius:14px;padding:14px 15px;position:relative}
+  .acard .top{display:flex;align-items:center;gap:10px}
+  .acard .ico{font-size:20px;width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    background:var(--ok-soft)}
+  .acard .nm{font-weight:650;font-size:14px;flex:1;min-width:0;line-height:1.25;word-break:break-word}
+  .acard .sal{font-size:22px;font-weight:750;margin:12px 0 8px;letter-spacing:-.4px;font-variant-numeric:tabular-nums;color:var(--ok)}
+  .acard .pp{font-size:11.5px;color:var(--muted);margin-top:5px}
+  .cacts{display:flex;gap:2px}
+  .cacts button{background:rgba(255,255,255,.08);border:none;color:inherit;border-radius:7px;width:28px;height:28px;
+    cursor:pointer;font-size:13px;opacity:.75}
+  .cacts button:hover{opacity:1;background:rgba(255,255,255,.18)}
+  .ccard{border-radius:16px;padding:16px 17px;color:#fff;position:relative;overflow:hidden;min-height:168px;
+    box-shadow:0 8px 22px rgba(0,0,0,.35);display:flex;flex-direction:column}
+  .ccard::after{content:"";position:absolute;right:-40px;top:-40px;width:150px;height:150px;border-radius:50%;
+    background:rgba(255,255,255,.07);pointer-events:none}
+  .ccard .top{display:flex;align-items:center;gap:8px;position:relative;z-index:1}
+  .ccard .nm{font-weight:650;font-size:14px;flex:1;min-width:0;line-height:1.25;word-break:break-word}
+  .ccard .mon{font-size:10.5px;font-weight:800;background:rgba(255,255,255,.18);padding:3px 8px;border-radius:20px;letter-spacing:.5px}
+  .ccard .chip{width:34px;height:25px;border-radius:5px;margin-top:14px;
+    background:linear-gradient(135deg,#f6d27a,#b8862f);box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
+  .ccard .lbl{font-size:10.5px;opacity:.7;text-transform:uppercase;letter-spacing:.7px;margin-top:10px}
+  .ccard .sal{font-size:23px;font-weight:750;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+  .ccard .eq{font-size:12px;opacity:.85;margin-top:1px}
+  .ccard .lim{margin-top:auto;padding-top:10px;font-size:11.5px;position:relative;z-index:1}
+  .ccard .lbar{height:6px;background:rgba(255,255,255,.2);border-radius:5px;overflow:hidden;margin-bottom:5px}
+  .ccard .lbar span{display:block;height:100%;border-radius:5px}
+  .ccard .addlim{background:none;border:1px dashed rgba(255,255,255,.45);color:#fff;border-radius:8px;
+    padding:5px 9px;font-size:11.5px;cursor:pointer;font-family:inherit;opacity:.85}
+  .cedit{display:grid;gap:8px;position:relative;z-index:1}
+  .cedit label{color:inherit;opacity:.8;margin-bottom:3px}
+  .cedit input,.cedit select{padding:7px 9px;font-size:13px}
+  .cedit .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pbar{display:flex;height:16px;border-radius:9px;overflow:hidden;background:var(--soft)}
+  .pbar i{display:block;height:100%}
+  .pbarlbl{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12.5px;margin-top:9px}
   .chk{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink);font-weight:600}
   .chk input{width:auto;margin:0}
   @media(max-width:600px){ .kpi .value{font-size:22px} header h1{font-size:17px} main{padding:16px 10px 60px} }
@@ -295,12 +361,36 @@
   </div>
 
   <div class="grid cols2" style="margin-bottom:16px">
-    <div class="card">
-      <h2>Gastos por categoría <span class="hint" id="mesLbl1"></span></h2>
-      <div class="donutwrap">
-        <svg id="donut" viewBox="0 0 120 120" width="170" height="170"></svg>
-        <div class="legend" id="legend" style="flex:1;min-width:170px"></div>
-      </div>
+    <div class="card" id="pagosCard">
+      <h2>Pagos del mes <span class="hint" id="mesLbl1"></span></h2>
+      <div id="pgResumen"></div>
+      <div id="pgLista"></div>
+      <details id="pgForm" class="pgform">
+        <summary id="pgFormSum">＋ Agregar pago mensual</summary>
+        <div class="pgchips">
+          <button class="chipb" data-pgq="Luz (ENEE)|servicio">💡 Luz</button>
+          <button class="chipb" data-pgq="Agua|servicio">💧 Agua</button>
+          <button class="chipb" data-pgq="Internet|servicio">📶 Internet</button>
+          <button class="chipb" data-pgq="Cable|servicio">📺 Cable</button>
+          <button class="chipb" data-pgq="Celular|servicio">📱 Celular</button>
+          <button class="chipb" data-pgq="Préstamo|deuda">🏦 Préstamo</button>
+        </div>
+        <div class="formgrid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+          <div><label>Nombre</label><input id="pgNom" placeholder="Ej. Luz (ENEE)"></div>
+          <div><label>Tipo</label><select id="pgTipo">
+            <option value="servicio">Servicio público</option><option value="deuda">Deuda mensual</option></select></div>
+          <div><label>Día de pago</label><input id="pgDia" type="number" min="1" max="31" placeholder="Ej. 10"></div>
+          <div><label>Monto aprox. (L)</label><input id="pgMonto" type="text" inputmode="decimal" placeholder="0.00"></div>
+          <div><label>Categoría del gasto</label><select id="pgCat"></select></div>
+          <div><label>Se paga con</label><select id="pgMedio"></select></div>
+          <div class="row" style="gap:8px;flex-wrap:nowrap">
+            <button class="btn" id="pgAdd" style="flex:1">Agregar</button>
+            <button class="btn ghost" id="pgCancel" style="display:none">Cancelar</button>
+          </div>
+        </div>
+        <p class="note" style="margin:10px 0 0">Al tocar <b>Pagar</b> se anota solo como gasto del mes en la categoría que elijas.
+          Cada mes empiezan otra vez sin pagar.</p>
+      </details>
     </div>
     <div class="card">
       <h2>Avance del presupuesto <span class="hint" id="mesLbl2"></span></h2>
@@ -351,17 +441,22 @@
       <div class="foot">Activos − tarjetas</div></div>
   </div>
 
-  <div class="grid cols2">
-    <div class="card">
-      <h2>Cuentas y activos</h2>
-      <div class="formgrid" style="margin-bottom:14px">
-        <div><label>Nombre</label><input id="aNom" placeholder="Ej. Ahorro BAC"></div>
-        <div><label>Saldo (L)</label><input type="number" id="aSal" step="0.01"></div>
-        <div><button class="btn" id="aAdd" style="width:100%">Agregar</button></div>
-      </div>
-      <table id="tblAct"><thead><tr><th>Cuenta</th><th class="num">Saldo</th><th></th></tr></thead><tbody></tbody></table>
-    </div>
+  <div class="card" style="margin-bottom:16px">
+    <h2>Activos vs deudas <span class="hint" id="pBarHint"></span></h2>
+    <div id="pBar"></div>
+  </div>
 
+  <div class="card" style="margin-bottom:16px">
+    <h2>Cuentas y activos <span class="hint" id="pActHint"></span></h2>
+    <div class="formgrid" style="margin-bottom:16px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <div><label>Nombre</label><input id="aNom" placeholder="Ej. Ahorro BAC"></div>
+      <div><label>Saldo (L)</label><input type="text" inputmode="decimal" id="aSal" placeholder="0.00"></div>
+      <div><button class="btn" id="aAdd" style="width:100%">Agregar cuenta</button></div>
+    </div>
+    <div class="bgrid" id="gridAct"></div>
+  </div>
+
+  <div>
     <div class="card">
       <h2>Tarjetas de crédito <span class="hint">saldo que debes</span></h2>
       <div class="tasabox">
@@ -374,13 +469,11 @@
         <div><label>Moneda</label><select id="dMon"><option value="L">Lempiras (L)</option><option value="USD">Dólares (US$)</option></select></div>
         <div><label id="dSalLbl">Saldo (L)</label><input type="text" inputmode="decimal" id="dSal" placeholder="0.00">
           <div class="note" id="dConv" style="margin-top:4px;min-height:16px"></div></div>
-        <div><button class="btn" id="dAdd" style="width:100%">Agregar</button></div>
+        <div><label>Límite (opcional)</label><input type="text" inputmode="decimal" id="dLim" placeholder="Ej. 80000"></div>
+        <div><button class="btn" id="dAdd" style="width:100%">Agregar tarjeta</button></div>
       </div>
-      <table id="tblDeu">
-        <thead><tr><th>Tarjeta</th><th class="num">Saldo</th><th></th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <p class="note" id="deuNota" style="margin:14px 0 0">Puedes editar el nombre y el saldo directamente en la tabla.</p>
+      <div class="bgrid" id="gridDeu"></div>
+      <p class="note" id="deuNota" style="margin:14px 0 0"></p>
     </div>
   </div>
 
@@ -891,7 +984,6 @@ function renderResumen(){
   $("#mesLbl2").textContent = mesNom(MES);
   $("#hdrSub").textContent = "Mes activo: " + mesNom(MES);
 
-  renderDonut(ms);
   renderTrend();
   renderNet();
 }
@@ -903,18 +995,18 @@ function renderNet(){
   const wA=Math.max(2, a/max*BW), wD=Math.max(2, d/max*BW);
   const netCol = n>=0 ? "#0f9d58" : "#d93636";
   $("#netchart").innerHTML = `
-    <text x="0" y="12" font-size="11" fill="#6b7a8f" font-weight="600">ACTIVOS</text>
-    <text x="${W}" y="12" font-size="12.5" fill="#16202e" font-weight="700" text-anchor="end">${esc(fmt(a))}</text>
+    <text x="0" y="12" font-size="11" fill="#8e9bb0" font-weight="600">ACTIVOS</text>
+    <text x="${W}" y="12" font-size="12.5" fill="#e4eaf3" font-weight="700" text-anchor="end">${esc(fmt(a))}</text>
     <rect x="0" y="20" width="${wA.toFixed(1)}" height="26" rx="6" fill="#0f9d58"/>
 
-    <text x="0" y="70" font-size="11" fill="#6b7a8f" font-weight="600">TARJETAS DE CRÉDITO</text>
-    <text x="${W}" y="70" font-size="12.5" fill="#16202e" font-weight="700" text-anchor="end">${esc(fmt(d))}</text>
+    <text x="0" y="70" font-size="11" fill="#8e9bb0" font-weight="600">TARJETAS DE CRÉDITO</text>
+    <text x="${W}" y="70" font-size="12.5" fill="#e4eaf3" font-weight="700" text-anchor="end">${esc(fmt(d))}</text>
     <rect x="0" y="78" width="${wD.toFixed(1)}" height="26" rx="6" fill="#d93636"/>
 
     <line x1="0" y1="124" x2="${W}" y2="124" stroke="#263244" stroke-width="1"/>
-    <text x="0" y="146" font-size="11" fill="#6b7a8f" font-weight="600">PATRIMONIO NETO</text>
+    <text x="0" y="146" font-size="11" fill="#8e9bb0" font-weight="600">PATRIMONIO NETO</text>
     <text x="${W}" y="150" font-size="19" fill="${netCol}" font-weight="700" text-anchor="end">${esc(fmt(n))}</text>
-    <text x="0" y="168" font-size="10.5" fill="#6b7a8f">${n>=0?"Te sobra después de pagar todo":"Debes más de lo que tienes"}</text>`;
+    <text x="0" y="168" font-size="10.5" fill="#8e9bb0">${n>=0?"Te sobra después de pagar todo":"Debes más de lo que tienes"}</text>`;
 
   const ratio = a>0 ? d/a*100 : (d>0?Infinity:0);
   $("#netInfo").innerHTML = a===0 && d===0
@@ -925,34 +1017,6 @@ function renderNet(){
           (ratio>100 ? " Por cada L 100 que tienes, debes L "+ratio.toFixed(0)+"."
            : ratio>50 ? " Estás comprometiendo más de la mitad de lo que tienes."
            : " Margen cómodo."));
-}
-
-function renderDonut(ms){
-  const porCat = {};
-  ms.filter(m=>m.tipo==="gasto").forEach(m=>{ porCat[m.cat]=(porCat[m.cat]||0)+Number(m.monto||0); });
-  const items = Object.entries(porCat).sort((a,b)=>b[1]-a[1]);
-  const total = items.reduce((a,b)=>a+b[1],0);
-  const svg = $("#donut"), leg = $("#legend");
-  if(!total){
-    svg.innerHTML = '<circle cx="60" cy="60" r="42" fill="none" stroke="#1e2838" stroke-width="16"/>';
-    leg.innerHTML = '<div class="empty" style="padding:0">Aún no hay gastos este mes.</div>';
-    return;
-  }
-  const R=42, C=2*Math.PI*R;
-  let off=0, arcs="";
-  items.forEach((it,i)=>{
-    const frac = it[1]/total, len = frac*C;
-    arcs += `<circle cx="60" cy="60" r="${R}" fill="none" stroke="${COLORS[i%COLORS.length]}" stroke-width="16"
-      stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"
-      transform="rotate(-90 60 60)"><title>${esc(it[0])}: ${fmt(it[1])}</title></circle>`;
-    off += len;
-  });
-  svg.innerHTML = arcs +
-    `<text x="60" y="56" text-anchor="middle" font-size="9" fill="#6b7a8f">Gasto total</text>
-     <text x="60" y="70" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202e">${fmt(total)}</text>`;
-  leg.innerHTML = items.map((it,i)=>
-    `<div><span><span class="dot" style="background:${COLORS[i%COLORS.length]}"></span>${esc(it[0])}</span>
-     <b>${fmt(it[1])} <span style="color:var(--muted);font-weight:400">(${(it[1]/total*100).toFixed(0)}%)</span></b></div>`).join("");
 }
 
 function renderTrend(){
@@ -1065,6 +1129,28 @@ function renderPresu(){
 }
 
 /* ---------- tarjetas y activos ---------- */
+let PATRI_EDIT = "";   /* "act|id" o "deu|id" de la tarjeta que se está editando */
+const GRADS = ["linear-gradient(135deg,#1e4fd8 0%,#0c2466 100%)","linear-gradient(135deg,#c81e1e 0%,#5c0b0b 100%)",
+  "linear-gradient(135deg,#7c3aed 0%,#34166e 100%)","linear-gradient(135deg,#0f8a7e 0%,#07403a 100%)",
+  "linear-gradient(135deg,#d0570f 0%,#5c2205 100%)","linear-gradient(135deg,#475569 0%,#111827 100%)"];
+function gradTarjeta(n){
+  const s = String(n||"").toLowerCase();
+  if(/ficohsa/.test(s)) return GRADS[0];
+  if(/bac/.test(s)) return GRADS[1];
+  if(/atl[aá]ntida/.test(s)) return GRADS[3];
+  if(/occidente|banpa[ií]s/.test(s)) return GRADS[4];
+  let h=0; for(const c of s) h=(h*31+c.charCodeAt(0))>>>0;
+  return GRADS[h % GRADS.length];
+}
+function icoCuenta(n){
+  const s = String(n||"").toLowerCase();
+  if(/casa|terreno|lote|carro|moto|veh[ií]culo/.test(s)) return "🏠";
+  if(/efectivo|caja|cartera|billetera/.test(s)) return "💵";
+  if(/bac|ficohsa|banco|atl[aá]ntida|occidente|banpa[ií]s|davivienda|lafise|ahorro|cuenta|cooperativa/.test(s)) return "🏦";
+  return "👤";
+}
+
+/* ---------- tarjetas y activos ---------- */
 function renderPatri(){
   const a=totalActivos(), d=totalDeudas(), n=a-d;
   $("#pAct").textContent=fmt(a);
@@ -1073,92 +1159,292 @@ function renderPatri(){
   $("#pActF").textContent = S.cuentas.length + (S.cuentas.length===1?" cuenta":" cuentas");
   $("#pDeuF").textContent = S.deudas.length + (S.deudas.length===1?" tarjeta":" tarjetas");
 
-  const peso=(v,tot,col)=>{ const p=tot>0?Math.abs(v)/tot*100:0;
-    return `<div class="pesorow" title="${p.toFixed(1)}% del total">
-              <div class="bar" style="height:6px;flex:1"><span style="width:${Math.min(100,p)}%;background:${col}"></span></div>
-              <span class="pct">${p.toFixed(0)}%</span>
-            </div>`; };
+  /* barra activos vs deudas */
+  const tot = a + d;
+  const pa = tot>0 ? a/tot*100 : 50;
+  $("#pBarHint").textContent = tot>0 ? (n>=0 ? "tienes más de lo que debes" : "debes más de lo que tienes") : "";
+  $("#pBar").innerHTML = `
+    <div class="pbar"><i style="width:${pa}%;background:var(--ok)"></i><i style="width:${100-pa}%;background:var(--bad)"></i></div>
+    <div class="pbarlbl">
+      <span><span class="dot" style="background:var(--ok)"></span>Activos <b>${fmt(a)}</b> · ${pa.toFixed(0)}%</span>
+      <span>Patrimonio <b class="${n>=0?"pos":"neg"}">${fmt(n)}</b></span>
+      <span><span class="dot" style="background:var(--bad)"></span>Deudas <b>${fmt(d)}</b> · ${(100-pa).toFixed(0)}%</span>
+    </div>`;
 
-  $("#tblAct").querySelector("tbody").innerHTML = S.cuentas.length ? S.cuentas.map(c=>`
-    <tr>
-      <td style="min-width:130px"><input class="cellinput" data-actn="${c.id}" value="${esc(c.nom)}">
-        ${peso(c.saldo,a,"var(--ok)")}</td>
-      <td class="num" style="width:135px"><input class="cellinput money" type="text" inputmode="decimal"
-        data-act="${c.id}" value="${fmt(c.saldo)}"></td>
-      <td style="text-align:right;vertical-align:top"><button class="iconbtn" data-dela="${c.id}">✕</button></td>
-    </tr>`).join("")
-    : '<tr><td colspan="3" class="empty">Sin cuentas registradas.</td></tr>';
+  /* ---- cuentas ---- */
+  $("#pActHint").textContent = S.cuentas.length ? "total "+fmt(a) : "";
+  const cuentas = S.cuentas.slice().sort((x,y)=>Number(y.saldo||0)-Number(x.saldo||0));
+  $("#gridAct").innerHTML = cuentas.length ? cuentas.map(c=>{
+    const pct = a>0 ? Math.max(0,Number(c.saldo||0))/a*100 : 0;
+    if(PATRI_EDIT==="act|"+c.id) return `
+    <div class="acard" data-card="act|${c.id}">
+      <div class="cedit">
+        <div><label>Nombre</label><input data-ed="nom" value="${esc(c.nom)}"></div>
+        <div><label>Saldo (L)</label><input data-ed="sal" type="text" inputmode="decimal" value="${Number(c.saldo||0)}"></div>
+        <div class="row" style="gap:6px"><button class="btn sm" data-edok>Guardar</button><button class="btn ghost sm" data-edx>Cancelar</button></div>
+      </div>
+    </div>`;
+    return `
+    <div class="acard" data-card="act|${c.id}">
+      <div class="top">
+        <span class="ico">${icoCuenta(c.nom)}</span>
+        <span class="nm" title="${esc(c.nom)}">${esc(c.nom)}</span>
+        <span class="cacts"><button data-ed="act|${c.id}" title="Editar">✎</button><button data-del="act|${c.id}" title="Eliminar">✕</button></span>
+      </div>
+      <div class="sal">${fmt(c.saldo)}</div>
+      <div class="bar" style="height:6px"><span style="width:${Math.min(100,pct)}%;background:var(--ok)"></span></div>
+      <div class="pp">${pct.toFixed(0)}% de tus activos</div>
+    </div>`;}).join("")
+    : '<div class="empty">Sin cuentas registradas. Agrega tus cuentas de banco, efectivo o bienes.</div>';
 
+  /* ---- tarjetas ---- */
   if(document.activeElement!==$("#tasaUSD")) $("#tasaUSD").value = num(tasaUSD());
   const nUsd = S.deudas.filter(x=>x.moneda==="USD");
   $("#tasaNota").textContent = nUsd.length
-    ? nUsd.length+" tarjeta(s) en dólares: "+fmtUSD(nUsd.reduce((a,x)=>a+Number(x.usd||0),0))+" = "+fmt(nUsd.reduce((a,x)=>a+Number(x.saldo||0),0))+". Si cambias el tipo de cambio se recalculan solas."
+    ? nUsd.length+" tarjeta(s) en dólares: "+fmtUSD(nUsd.reduce((s2,x)=>s2+Number(x.usd||0),0))+" = "+fmt(nUsd.reduce((s2,x)=>s2+Number(x.saldo||0),0))+". Si cambias el tipo de cambio se recalculan solas."
     : "Para las tarjetas en dólares. Actualízalo cuando cambie.";
-  $("#tblDeu").querySelector("tbody").innerHTML = S.deudas.length ? S.deudas.map(x=>{
-    const usd = x.moneda==="USD";
+  const tarjetas = S.deudas.slice().sort((x,y)=>Number(y.saldo||0)-Number(x.saldo||0));
+  $("#gridDeu").innerHTML = tarjetas.length ? tarjetas.map(x=>{
+    const usd = x.moneda==="USD", f = v => usd ? fmtUSD(v) : fmt(v);
+    const saldoMon = usd ? Number(x.usd||0) : Number(x.saldo||0);
+    const lim = Number(x.limite||0);
+    const pl = lim>0 ? saldoMon/lim*100 : 0;
+    const lc = pl>=90 ? "#ff8a8a" : pl>=70 ? "#ffc46b" : "#7ee2a8";
+    const bg = gradTarjeta(x.nom);
+    if(PATRI_EDIT==="deu|"+x.id) return `
+    <div class="ccard" style="background:${bg}" data-card="deu|${x.id}">
+      <div class="cedit">
+        <div><label>Nombre</label><input data-ed="nom" value="${esc(x.nom)}"></div>
+        <div class="two">
+          <div><label>Moneda</label><select data-ed="mon"><option value="L" ${usd?"":"selected"}>Lempiras</option><option value="USD" ${usd?"selected":""}>Dólares</option></select></div>
+          <div><label>Saldo</label><input data-ed="sal" type="text" inputmode="decimal" value="${saldoMon}"></div>
+        </div>
+        <div><label>Límite de crédito (en la moneda de la tarjeta)</label><input data-ed="lim" type="text" inputmode="decimal" value="${lim||""}" placeholder="Opcional"></div>
+        <div class="row" style="gap:6px"><button class="btn sm" data-edok>Guardar</button><button class="btn ghost sm" data-edx>Cancelar</button></div>
+      </div>
+    </div>`;
     return `
-    <tr>
-      <td style="min-width:130px"><input class="cellinput" data-deun="${x.id}" value="${esc(x.nom)}">
-        ${peso(x.saldo,d,"var(--bad)")}</td>
-      <td class="num" style="width:150px"><input class="cellinput money" type="text" inputmode="decimal"
-        data-deu="${x.id}" value="${usd?fmtUSD(x.usd):fmt(x.saldo)}">
-        ${usd?`<div class="conv">= <b style="color:var(--ink)">${fmt(x.saldo)}</b> · a L${num(tasaUSD())}</div>`:""}
-        <select class="monsel" data-deumon="${x.id}" title="Moneda de esta tarjeta">
-          <option value="L" ${usd?"":"selected"}>L</option><option value="USD" ${usd?"selected":""}>US$</option></select></td>
-      <td style="text-align:right;vertical-align:top"><button class="iconbtn" data-deld="${x.id}">✕</button></td>
-    </tr>`;}).join("")
-    : '<tr><td colspan="3" class="empty">Sin tarjetas registradas.</td></tr>';
+    <div class="ccard" style="background:${bg}" data-card="deu|${x.id}">
+      <div class="top">
+        <span class="nm" title="${esc(x.nom)}">${esc(x.nom)}</span>
+        <span class="mon">${usd?"US$":"L"}</span>
+        <span class="cacts"><button data-ed="deu|${x.id}" title="Editar">✎</button><button data-del="deu|${x.id}" title="Eliminar">✕</button></span>
+      </div>
+      <div class="chip"></div>
+      <div class="lbl">Saldo que debes</div>
+      <div class="sal">${f(saldoMon)}</div>
+      ${usd?`<div class="eq">= ${fmt(x.saldo)} · a L${num(tasaUSD())}</div>`:`<div class="eq">${d>0?(Number(x.saldo||0)/d*100).toFixed(0)+"% de tu deuda en tarjetas":""}</div>`}
+      <div class="lim">
+        ${lim>0 ? `<div class="lbar"><span style="width:${Math.min(100,pl)}%;background:${lc}"></span></div>
+          ${pl.toFixed(0)}% usado de ${f(lim)} · disponible ${f(Math.max(0,lim-saldoMon))}`
+          : `<button class="addlim" data-ed="deu|${x.id}">＋ Agregar límite</button>`}
+      </div>
+    </div>`;}).join("")
+    : '<div class="empty">Sin tarjetas registradas.</div>';
 
   $("#deuNota").innerHTML = S.deudas.length
-    ? `Total en tarjetas: <b>${fmt(d)}</b>. Registra los pagos que hagas como gasto en la categoría
-       <b>Pago de tarjetas</b> y actualiza aquí el saldo. Puedes editar nombre y saldo en la tabla.`
+    ? `Total en tarjetas: <b>${fmt(d)}</b>. Toca ✎ para cambiar nombre, saldo, moneda o límite. Registra los pagos como gasto en
+       <b>Pago de tarjetas</b> y actualiza aquí el saldo.`
     : "Agrega tus tarjetas para ver tu patrimonio neto.";
 
-  // saldos: se ven como L1,000.00 y al enfocarlos muestran el número puro para editar
-  function bindMoney(inp, obj){
-    inp.addEventListener("focus",()=>{ inp.value = obj.saldo===0 ? "" : String(obj.saldo); setTimeout(()=>inp.select(),0); });
-    inp.addEventListener("change",()=>{ obj.saldo = parseL(inp.value); save(); renderAll(); });
-    inp.addEventListener("blur",()=>{ inp.value = fmt(obj.saldo); });
-  }
-  $$("[data-act]").forEach(i=>{
-    const c=S.cuentas.find(x=>x.id===i.dataset.act); if(c) bindMoney(i,c); });
-  $$("[data-deu]").forEach(i=>{
-    const c=S.deudas.find(x=>x.id===i.dataset.deu); if(!c) return;
-    if(c.moneda!=="USD"){ bindMoney(i,c); return; }
-    /* tarjeta en dólares: se edita en US$ y se convierte a lempiras */
-    i.addEventListener("focus",()=>{ i.value = Number(c.usd||0)===0 ? "" : String(c.usd); setTimeout(()=>i.select(),0); });
-    i.addEventListener("change",()=>{ c.usd = parseL(i.value); recalcUSD(); save(); renderAll(); });
-    i.addEventListener("blur",()=>{ i.value = fmtUSD(c.usd); });
+  /* ---- acciones de las tarjetitas ---- */
+  $$("#tab-patri [data-ed]").forEach(b=>{ if(b.tagName!=="BUTTON") return;
+    b.addEventListener("click",()=>{ PATRI_EDIT = b.dataset.ed; renderPatri();
+      const i = $(`#tab-patri [data-card="${PATRI_EDIT}"] [data-ed="sal"]`); if(i){ i.focus(); i.select(); } }); });
+  $$("#tab-patri [data-edx]").forEach(b=>b.addEventListener("click",()=>{ PATRI_EDIT=""; renderPatri(); }));
+  $$("#tab-patri [data-edok]").forEach(b=>{
+    const card = b.closest("[data-card]"), [tipo,cid] = card.dataset.card.split("|");
+    const guardar = ()=>{
+      const v = k => { const el = card.querySelector(`[data-ed="${k}"]`); return el ? el.value : ""; };
+      if(tipo==="act"){
+        const c = S.cuentas.find(x=>x.id===cid); if(!c) return;
+        c.nom = v("nom").trim() || c.nom; c.saldo = parseL(v("sal"));
+      } else {
+        const c = S.deudas.find(x=>x.id===cid); if(!c) return;
+        c.nom = v("nom").trim() || c.nom;
+        const val = parseL(v("sal")), lim = parseL(v("lim"));
+        if(v("mon")==="USD"){ c.moneda="USD"; c.usd=val; } else { c.moneda="L"; delete c.usd; c.saldo=val; }
+        if(lim>0) c.limite = lim; else delete c.limite;
+        recalcUSD();
+      }
+      PATRI_EDIT=""; save(); renderAll(); toast("Cambios guardados");
+    };
+    b.addEventListener("click",guardar);
+    card.querySelectorAll("input").forEach(i=>i.addEventListener("keydown",e=>{ if(e.key==="Enter") guardar(); if(e.key==="Escape"){ PATRI_EDIT=""; renderPatri(); } }));
   });
-  /* cambiar la moneda de una tarjeta */
-  $$("[data-deumon]").forEach(sel=>sel.addEventListener("change",()=>{
-    const c=S.deudas.find(x=>x.id===sel.dataset.deumon); if(!c) return;
-    const t = tasaUSD();
-    if(sel.value==="USD"){
-      const v = Number(c.saldo||0);
-      if(v===0) c.usd = 0;
-      else if(confirm("Los "+num(v)+" que tiene anotados esta tarjeta, ¿son DÓLARES?\n\nAceptar = sí, son dólares (se convierten a lempiras a L"+num(t)+").\nCancelar = son lempiras (se pasan a dólares)."))
-        c.usd = v;
-      else c.usd = Math.round(v/t*100)/100;
-      c.moneda = "USD";
-      recalcUSD();
-      toast("Tarjeta en dólares: "+fmtUSD(c.usd)+" = "+fmt(c.saldo));
+  $$("#tab-patri [data-del]").forEach(b=>b.addEventListener("click",()=>{
+    const [tipo,cid] = b.dataset.del.split("|");
+    if(tipo==="act"){
+      if(!confirm("¿Eliminar esta cuenta?")) return;
+      S.cuentas = S.cuentas.filter(x=>x.id!==cid);
     } else {
-      c.moneda = "L"; delete c.usd;
-      toast("Tarjeta en lempiras: "+fmt(c.saldo));
+      if(!confirm("¿Eliminar esta tarjeta?")) return;
+      S.deudas = S.deudas.filter(x=>x.id!==cid);
     }
     save(); renderAll();
   }));
-  $$("[data-actn]").forEach(i=>i.addEventListener("change",()=>{
-    const c=S.cuentas.find(x=>x.id===i.dataset.actn); if(c){ c.nom=i.value.trim()||c.nom; save(); renderAll(); }}));
-  $$("[data-deun]").forEach(i=>i.addEventListener("change",()=>{
-    const c=S.deudas.find(x=>x.id===i.dataset.deun); if(c){ c.nom=i.value.trim()||c.nom; save(); renderAll(); }}));
-  $$("[data-dela]").forEach(b=>b.addEventListener("click",()=>{
-    if(!confirm("¿Eliminar esta cuenta?")) return;
-    S.cuentas=S.cuentas.filter(x=>x.id!==b.dataset.dela); save(); renderAll(); }));
-  $$("[data-deld]").forEach(b=>b.addEventListener("click",()=>{
-    if(!confirm("¿Eliminar esta tarjeta?")) return;
-    S.deudas=S.deudas.filter(x=>x.id!==b.dataset.deld); save(); renderAll(); }));
+}
+
+/* ================= PAGOS DEL MES (servicios públicos y deudas mensuales) ================= */
+let PAGO_ABIERTO = "", PAGO_EDIT = "";
+function pagosS(){
+  if(!Array.isArray(S.pagos)) S.pagos = [];
+  if(!S.pagosHechos || typeof S.pagosHechos!=="object") S.pagosHechos = {};
+  return S.pagos;
+}
+function icoPago(p){
+  const s = String(p.nom||"").toLowerCase();
+  if(/luz|enee|energ/.test(s)) return "💡";
+  if(/agua|sanaa/.test(s)) return "💧";
+  if(/internet|wifi|fibra/.test(s)) return "📶";
+  if(/cable|tv|tele|netflix|streaming|spotify/.test(s)) return "📺";
+  if(/cel|claro|tigo|tel[eé]fono/.test(s)) return "📱";
+  if(/gas\b|chimbo/.test(s)) return "🔥";
+  if(/renta|alquiler|casa/.test(s)) return "🏠";
+  if(/moto|carro|auto|veh/.test(s)) return "🚗";
+  if(/colegio|escuela|universidad|clase|matr[ií]cula/.test(s)) return "🎓";
+  if(/tarjeta/.test(s)) return "💳";
+  return p.tipo==="deuda" ? "🏦" : "🧾";
+}
+function diaVence(ym, dia){
+  const [y,m] = ym.split("-").map(Number), ult = new Date(y,m,0).getDate();
+  return ym+"-"+String(Math.min(Math.max(1,Number(dia)||1),ult)).padStart(2,"0");
+}
+/* un pago cuenta como hecho si tiene registro en ese mes y su gasto sigue en el historial */
+function pagoHecho(p, ym){
+  const r = (S.pagosHechos[ym]||{})[p.id];
+  if(!r) return null;
+  if(r.movId && !S.movimientos.some(m=>m.id===r.movId)) return null;
+  return r;
+}
+function diasPara(iso){ return Math.round((new Date(iso+"T12:00:00") - new Date(hoyISO()+"T12:00:00"))/86400000); }
+function estadoPago(p, ym){
+  if(pagoHecho(p,ym)) return "pagado";
+  const mesHoy = hoyISO().slice(0,7);
+  if(ym < mesHoy) return "vencido";
+  if(ym > mesHoy) return "pendiente";
+  const dd = diasPara(diaVence(ym,p.dia));
+  return dd < 0 ? "vencido" : dd <= 3 ? "pronto" : "pendiente";
+}
+const fechaSinAnio = iso => fechaCorta(iso).replace(/ \d{4}$/,"");
+
+function renderPagos(){
+  const P = pagosS(), ym = MES;
+  fillSel($("#pgCat"), S.categorias.gasto);
+  fillSel($("#pgMedio"), S.medios);
+  const filas = P.map(p=>({p, st:estadoPago(p,ym), h:pagoHecho(p,ym), v:diaVence(ym,p.dia)}));
+  const total  = filas.reduce((t,f)=>t+Number(f.h ? f.h.monto : f.p.monto||0),0);
+  const pagado = filas.reduce((t,f)=>t+(f.h ? Number(f.h.monto||0) : 0),0);
+  const cnt = st => filas.filter(f=>f.st===st).length;
+
+  if(!P.length){
+    $("#pgResumen").innerHTML = "";
+    $("#pgLista").innerHTML = '<div class="empty" style="padding:16px 6px">Agrega tus servicios (luz, agua, internet…) y tus cuotas mensuales.<br>Aquí te recordaré cuáles vencen y cuáles ya pagaste.</div>';
+    $("#pgForm").open = true;
+    return;
+  }
+  const pct = total>0 ? pagado/total*100 : 0;
+  $("#pgResumen").innerHTML = `
+    <div class="pgsum"><span>Pagado <b class="pos">${fmt(pagado)}</b> de <b>${fmt(total)}</b></span>
+      <span style="color:var(--muted)">Falta ${fmt(Math.max(0,total-pagado))}</span></div>
+    <div class="bar"><span style="width:${pct}%;background:var(--ok)"></span></div>
+    <div class="pgstats">
+      ${cnt("vencido")?`<span class="badge pag">${cnt("vencido")} vencido(s)</span>`:""}
+      ${cnt("pronto")?`<span class="badge late">${cnt("pronto")} por vencer</span>`:""}
+      ${cnt("pendiente")?`<span class="badge ok">${cnt("pendiente")} pendiente(s)</span>`:""}
+      ${cnt("pagado")?`<span class="badge cob">${cnt("pagado")} pagado(s)</span>`:""}
+    </div>`;
+
+  const GR = [["vencido","🔴 Vencidos"],["pronto","🟠 Vencen pronto"],["pendiente","⚪ Pendientes"],["pagado","✅ Pagados"]];
+  const esMesHoy = ym===hoyISO().slice(0,7);
+  $("#pgLista").innerHTML = GR.map(([st,tit])=>{
+    const fs = filas.filter(f=>f.st===st).sort((x,y)=>(Number(x.p.dia)||0)-(Number(y.p.dia)||0));
+    if(!fs.length) return "";
+    return `<div class="pggrp ${st}">${tit}</div>` + fs.map(({p,h,v})=>{
+      let info = (p.tipo==="deuda"?"Deuda mensual":"Servicio") + " · día " + (Number(p.dia)||1);
+      if(st==="vencido") info += " · venció el " + fechaSinAnio(v);
+      if(st==="pronto"){ const dd = diasPara(v); info += dd===0 ? " · vence HOY" : dd===1 ? " · vence mañana" : " · vence en "+dd+" días"; }
+      if(st==="pagado" && h) info += " · " + esc(p.cat||"");
+      const abierto = PAGO_ABIERTO===p.id && !h;
+      return `
+      <div class="pgrow ${st}">
+        <span class="pgico">${icoPago(p)}</span>
+        <div class="pgtx"><b>${esc(p.nom)}</b><small>${info}</small></div>
+        <div class="pgm">${fmt(h ? h.monto : p.monto)}</div>
+        <div class="pgac">
+          ${h ? `<button class="pgok" data-pgundo="${p.id}" title="Desmarcar pago">✓ ${fechaSinAnio(h.fecha)}</button>`
+              : `<button class="btn sm" data-pgpay="${p.id}">Pagar</button>`}
+          <button class="iconbtn" data-pged="${p.id}" title="Editar">✎</button>
+          <button class="iconbtn" data-pgdel="${p.id}" title="Eliminar">✕</button>
+        </div>
+        ${abierto ? `
+        <div class="pgpay">
+          <div class="formgrid" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">
+            <div><label>Monto pagado (L)</label><input id="pgpMonto" type="text" inputmode="decimal" value="${Number(p.monto||0)||""}"></div>
+            <div><label>Fecha</label><input id="pgpFch" type="date" value="${esMesHoy ? hoyISO() : v}"></div>
+            <div><label>Pagado con</label><select id="pgpMedio">${S.medios.map(m=>`<option ${m===p.medio?"selected":""}>${esc(m)}</option>`).join("")}</select></div>
+            <div class="row" style="gap:6px;flex-wrap:nowrap">
+              <button class="btn sm" data-pgok="${p.id}" style="flex:1">Confirmar</button>
+              <button class="btn ghost sm" data-pgx="1">Cancelar</button>
+            </div>
+          </div>
+          <div class="note" style="margin-top:6px">Se anota como gasto en <b>${esc(p.cat||"Servicios")}</b>.</div>
+        </div>` : ""}
+      </div>`;}).join("");
+  }).join("");
+
+  /* eventos */
+  $$("#pgLista [data-pgpay]").forEach(b=>b.addEventListener("click",()=>{
+    PAGO_ABIERTO = PAGO_ABIERTO===b.dataset.pgpay ? "" : b.dataset.pgpay; renderPagos();
+    const i=$("#pgpMonto"); if(i){ i.focus(); i.select(); } }));
+  const px = $("#pgLista [data-pgx]"); if(px) px.addEventListener("click",()=>{ PAGO_ABIERTO=""; renderPagos(); });
+  const pok = $("#pgLista [data-pgok]");
+  if(pok){
+    const pagar = ()=>{
+      const p = P.find(x=>x.id===pok.dataset.pgok); if(!p) return;
+      const monto = Math.round(parseL($("#pgpMonto").value)*100)/100;
+      const fecha = $("#pgpFch").value || hoyISO();
+      if(!(monto>0)){ toast("Escribe cuánto pagaste"); $("#pgpMonto").focus(); return; }
+      const mov = {id:id(), fecha, tipo:"gasto", cat:p.cat||"Servicios", desc:"Pago mensual: "+p.nom, medio:$("#pgpMedio").value, monto};
+      S.movimientos.push(mov);
+      (S.pagosHechos[ym] = S.pagosHechos[ym] || {})[p.id] = {fecha, movId:mov.id, monto};
+      PAGO_ABIERTO = ""; save(); renderAll();
+      toast("✓ "+p.nom+" pagado · anotado como gasto de "+fmt(monto));
+    };
+    pok.addEventListener("click",pagar);
+    $("#pgpMonto").addEventListener("keydown",e=>{ if(e.key==="Enter") pagar(); });
+  }
+  $$("#pgLista [data-pgundo]").forEach(b=>b.addEventListener("click",()=>{
+    const p = P.find(x=>x.id===b.dataset.pgundo); if(!p) return;
+    const r = pagoHecho(p,ym); if(!r) return;
+    if(!confirm("¿Desmarcar el pago de "+p.nom+"?\nSe borrará el gasto de "+fmt(r.monto)+" que se anotó en el historial.")) return;
+    S.movimientos = S.movimientos.filter(m=>m.id!==r.movId);
+    delete S.pagosHechos[ym][p.id];
+    save(); renderAll(); toast("Pago desmarcado");
+  }));
+  $$("#pgLista [data-pged]").forEach(b=>b.addEventListener("click",()=>{
+    const p = P.find(x=>x.id===b.dataset.pged); if(!p) return;
+    PAGO_EDIT = p.id;
+    $("#pgNom").value = p.nom; $("#pgTipo").value = p.tipo||"servicio"; $("#pgDia").value = p.dia||"";
+    $("#pgMonto").value = Number(p.monto||0)||""; $("#pgCat").value = p.cat||"Servicios"; $("#pgMedio").value = p.medio||S.medios[0];
+    $("#pgAdd").textContent = "Guardar cambios"; $("#pgCancel").style.display = "";
+    $("#pgFormSum").textContent = "✎ Editando: "+p.nom;
+    $("#pgForm").open = true; $("#pgForm").scrollIntoView({behavior:"smooth",block:"center"}); $("#pgNom").focus();
+  }));
+  $$("#pgLista [data-pgdel]").forEach(b=>b.addEventListener("click",()=>{
+    const p = P.find(x=>x.id===b.dataset.pgdel); if(!p) return;
+    if(!confirm("¿Eliminar "+p.nom+" de tus pagos mensuales?\nLos gastos ya anotados se quedan en el historial.")) return;
+    S.pagos = P.filter(x=>x.id!==p.id);
+    save(); renderAll(); toast("Pago mensual eliminado");
+  }));
+}
+function pgLimpiarForm(){
+  PAGO_EDIT = "";
+  ["#pgNom","#pgDia","#pgMonto"].forEach(x=>$(x).value="");
+  $("#pgTipo").value = "servicio";
+  if(S.categorias.gasto.includes("Servicios")) $("#pgCat").value = "Servicios";
+  $("#pgAdd").textContent = "Agregar"; $("#pgCancel").style.display = "none";
+  $("#pgFormSum").textContent = "＋ Agregar pago mensual";
 }
 
 /* ================= FINANCIAMIENTOS (módulo aislado) ================= */
@@ -2152,7 +2438,7 @@ function renderCats(){
 }
 
 /* ---------- render global ---------- */
-function renderAll(){ refreshSelects(); renderResumen(); renderMovs(); renderPresu(); renderPatri(); renderFin(); renderReparto(); renderMaiz(); renderCats(); }
+function renderAll(){ refreshSelects(); renderResumen(); renderPagos(); renderMovs(); renderPresu(); renderPatri(); renderFin(); renderReparto(); renderMaiz(); renderCats(); }
 
 /* ---------- eventos ---------- */
 $("#mesSel").value = MES;
@@ -2180,21 +2466,57 @@ $("#gAdd").addEventListener("click",()=>{
 });
 $("#aAdd").addEventListener("click",()=>{
   const n=$("#aNom").value.trim(); if(!n){ toast("Escribe el nombre"); return; }
-  S.cuentas.push({id:id(),nom:n,saldo:Number($("#aSal").value)||0}); save(); renderAll();
+  S.cuentas.push({id:id(),nom:n,saldo:parseL($("#aSal").value)}); save(); renderAll(); toast("Cuenta agregada");
   $("#aNom").value=""; $("#aSal").value="";
 });
+
+/* ---------- pagos del mes: formulario ---------- */
+$$("[data-pgq]").forEach(b=>b.addEventListener("click",()=>{
+  const [nom,tipo] = b.dataset.pgq.split("|");
+  $("#pgNom").value = nom; $("#pgTipo").value = tipo;
+  const cats = S.categorias.gasto;
+  $("#pgCat").value = tipo==="servicio" && cats.includes("Servicios") ? "Servicios"
+                    : cats.includes("Otros") ? "Otros" : cats[0];
+  $("#pgDia").focus();
+}));
+$("#pgTipo").addEventListener("change",()=>{
+  const cats = S.categorias.gasto;
+  if($("#pgTipo").value==="servicio" && cats.includes("Servicios")) $("#pgCat").value = "Servicios";
+});
+$("#pgAdd").addEventListener("click",()=>{
+  const nom = $("#pgNom").value.trim();
+  const dia = Math.round(Number($("#pgDia").value));
+  const monto = Math.max(0, Math.round(parseL($("#pgMonto").value)*100)/100);
+  if(!nom){ toast("Escribe el nombre del pago"); $("#pgNom").focus(); return; }
+  if(!(dia>=1 && dia<=31)){ toast("El día de pago va del 1 al 31"); $("#pgDia").focus(); return; }
+  const datos = {nom, tipo:$("#pgTipo").value, dia, monto, cat:$("#pgCat").value, medio:$("#pgMedio").value};
+  pagosS();
+  if(PAGO_EDIT){
+    const p = S.pagos.find(x=>x.id===PAGO_EDIT); if(p) Object.assign(p, datos);
+    toast("Pago actualizado");
+  } else {
+    S.pagos.push(Object.assign({id:id()}, datos));
+    toast(nom+" agregado a tus pagos del mes");
+  }
+  pgLimpiarForm(); $("#pgForm").open = false; save(); renderAll();
+});
+$("#pgCancel").addEventListener("click",()=>{ pgLimpiarForm(); });
+$("#pgMonto").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#pgAdd").click(); });
 $("#dAdd").addEventListener("click",()=>{
   const n=$("#dNom").value.trim(); if(!n){ toast("Escribe el nombre de la tarjeta"); return; }
   const v = parseL($("#dSal").value);
   if($("#dMon").value==="USD"){
     const t = {id:id(),nom:n,moneda:"USD",usd:v,saldo:0};
+    if(parseL($("#dLim").value)>0) t.limite = parseL($("#dLim").value);
     S.deudas.push(t); recalcUSD();
     save(); renderAll(); toast("Tarjeta agregada: "+fmtUSD(v)+" = "+fmt(t.saldo));
   } else {
-    S.deudas.push({id:id(),nom:n,saldo:v});
+    const t = {id:id(),nom:n,saldo:v};
+    if(parseL($("#dLim").value)>0) t.limite = parseL($("#dLim").value);
+    S.deudas.push(t);
     save(); renderAll(); toast("Tarjeta agregada");
   }
-  $("#dNom").value=""; $("#dSal").value=""; dConvar();
+  $("#dNom").value=""; $("#dSal").value=""; $("#dLim").value=""; dConvar();
 });
 /* vista previa de la conversión en el formulario */
 function dConvar(){
