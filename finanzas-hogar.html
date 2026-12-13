@@ -217,6 +217,33 @@
   .chipb{background:var(--soft);border:1px solid var(--line);color:var(--ink);border-radius:20px;padding:6px 11px;
     font-size:12.5px;cursor:pointer;font-family:inherit}
   .chipb:hover{border-color:var(--brand)}
+  .pgctl{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .pgnav{display:flex;align-items:center;gap:4px}
+  .pgnav b{min-width:120px;text-align:center;font-size:13.5px;text-transform:capitalize}
+  .pgnav button{background:var(--soft);border:1px solid var(--line);color:var(--ink);border-radius:8px;
+    width:32px;height:32px;cursor:pointer;font-size:12px}
+  .pgnav button:hover{border-color:var(--brand)}
+  .pgnav .hoy{width:auto;padding:0 10px;font-size:12px;font-weight:600}
+  .pgtblwrap{overflow-x:auto;margin:0 -4px;padding:0 4px}
+  #pagosCard{min-width:0} #pagosCard.ancho{grid-column:1/-1}
+  .pgtbl{border-collapse:separate;border-spacing:3px;font-size:12px;width:100%}
+  .pgtbl th{font-size:10.5px;padding:4px 2px;text-align:center;border:none}
+  .pgtbl th.cur{color:var(--brand)}
+  .pgtbl td{padding:0;border:none}
+  .pgtbl td.pgn{padding:4px 8px 4px 0;white-space:nowrap;font-weight:650;font-size:12.5px}
+  .pgtbl td.pgn small{display:block;color:var(--muted);font-weight:400;font-size:11px}
+  .pgtbl td.tot{text-align:right;font-weight:700;padding-left:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .pgc{width:100%;min-width:46px;height:42px;border-radius:8px;border:1px solid var(--line);background:var(--soft2);
+    color:var(--muted);cursor:pointer;font-family:inherit;font-size:13px;font-weight:700;line-height:1.1;padding:2px}
+  .pgc small{display:block;font-size:9.5px;font-weight:600;margin-top:1px}
+  .pgc:hover{border-color:var(--brand)}
+  .pgc.pagado{background:var(--ok-soft);border-color:#25603e;color:var(--ok)}
+  .pgc.vencido{background:var(--bad-soft);border-color:#6b2e33;color:var(--bad)}
+  .pgc.pronto{background:var(--warn-soft);border-color:#6b5022;color:var(--warn)}
+  .pgc.na{opacity:.35}
+  .pgc.sel{outline:2px solid var(--brand);outline-offset:1px}
+  .pgtbl tfoot td{font-size:10.5px;color:var(--muted);text-align:center;padding-top:4px;font-variant-numeric:tabular-nums}
+  .pgedt{font-size:13px;margin-bottom:9px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
   /* ----- balance: tarjetas tipo banco ----- */
   .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
   .acard{background:var(--soft2);border:1px solid var(--line);border-radius:14px;padding:14px 15px;position:relative}
@@ -363,6 +390,7 @@
   <div class="grid cols2" style="margin-bottom:16px">
     <div class="card" id="pagosCard">
       <h2>Pagos del mes <span class="hint" id="mesLbl1"></span></h2>
+      <div id="pgCtl"></div>
       <div id="pgResumen"></div>
       <div id="pgLista"></div>
       <details id="pgForm" class="pgform">
@@ -379,7 +407,8 @@
           <div><label>Nombre</label><input id="pgNom" placeholder="Ej. Luz (ENEE)"></div>
           <div><label>Tipo</label><select id="pgTipo">
             <option value="servicio">Servicio público</option><option value="deuda">Deuda mensual</option></select></div>
-          <div><label>Día de pago</label><input id="pgDia" type="number" min="1" max="31" placeholder="Ej. 10"></div>
+          <div><label>Día de pago</label><input id="pgDia" type="number" min="1" max="31" placeholder="Ej. 30"></div>
+          <div><label>Se paga desde</label><input id="pgDesde" type="month"></div>
           <div><label>Monto aprox. (L)</label><input id="pgMonto" type="text" inputmode="decimal" placeholder="0.00"></div>
           <div><label>Categoría del gasto</label><select id="pgCat"></select></div>
           <div><label>Se paga con</label><select id="pgMedio"></select></div>
@@ -1328,105 +1357,234 @@ function estadoPago(p, ym){
 }
 const fechaSinAnio = iso => fechaCorta(iso).replace(/ \d{4}$/,"");
 
+let PG_VISTA = "mes", PG_MES = "", PG_MES_SRC = "", PG_ANIO = 0, PG_CELDA = "";
+const ymAdd = (ym,n) => { const [y,m]=ym.split("-").map(Number); const d=new Date(y,m-1+n,1);
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); };
+const numCorto = n => Math.round(Number(n)||0).toLocaleString("en-US");
+/* desde qué mes existe el pago (para no marcar como vencidos los meses de antes) */
+function pagoDesde(p){
+  if(p.desde) return p.desde;
+  const hs = Object.keys(S.pagosHechos).filter(ym=>(S.pagosHechos[ym]||{})[p.id]).sort();
+  return hs[0] || hoyISO().slice(0,7);
+}
+function pgRegistrar(p, ym, monto, fecha, medio){
+  const mov = {id:id(), fecha, tipo:"gasto", cat:p.cat||"Servicios",
+    desc:"Pago mensual: "+p.nom+" ("+mesNom(ym)+")", medio, monto};
+  S.movimientos.push(mov);
+  (S.pagosHechos[ym] = S.pagosHechos[ym] || {})[p.id] = {fecha, movId:mov.id, monto};
+  if(ym < pagoDesde(p)) p.desde = ym;
+}
+function pgEditar(p, ym, monto, fecha, medio){
+  const r = pagoHecho(p,ym); if(!r) return;
+  r.monto = monto; r.fecha = fecha;
+  const m = S.movimientos.find(x=>x.id===r.movId);
+  if(m){ m.monto = monto; m.fecha = fecha; if(medio) m.medio = medio; }
+}
+function pgDesmarcar(p, ym){
+  const r = pagoHecho(p,ym); if(!r) return;
+  S.movimientos = S.movimientos.filter(m=>m.id!==r.movId);
+  delete S.pagosHechos[ym][p.id];
+}
+function pgEditorHTML(p, ym){
+  const h = pagoHecho(p,ym), esHoy = ym===hoyISO().slice(0,7);
+  const medio = h ? ((S.movimientos.find(m=>m.id===h.movId)||{}).medio || p.medio) : p.medio;
+  return `
+  <div class="pgpay" data-pge="${p.id}|${ym}">
+    <div class="pgedt">${icoPago(p)} <b>${esc(p.nom)}</b> · <span style="text-transform:capitalize">${mesNom(ym)}</span>
+      ${h ? '<span class="badge cob">Pagado</span>' : '<span class="badge pag">Sin pagar</span>'}</div>
+    <div class="formgrid" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">
+      <div><label>${h?"Valor pagado (L)":"Valor a pagar (L)"}</label>
+        <input class="pge-monto" type="text" inputmode="decimal" value="${h ? h.monto : (Number(p.monto||0)||"")}"></div>
+      <div><label>Fecha de pago</label><input class="pge-fch" type="date" value="${h ? h.fecha : (esHoy ? hoyISO() : diaVence(ym,p.dia))}"></div>
+      <div><label>Pagado con</label><select class="pge-medio">${S.medios.map(m=>`<option ${m===medio?"selected":""}>${esc(m)}</option>`).join("")}</select></div>
+    </div>
+    <div class="row" style="gap:6px;margin-top:10px">
+      <button class="btn sm pge-ok">${h ? "Guardar cambio" : "Marcar pagado"}</button>
+      ${h ? '<button class="btn danger sm pge-del">Desmarcar</button>' : ""}
+      <button class="btn ghost sm pge-x">Cerrar</button>
+    </div>
+    <div class="note" style="margin-top:6px">${h
+      ? "Si cambias el valor o la fecha, también se corrige el gasto en el historial."
+      : "Se anota como gasto en <b>"+esc(p.cat||"Servicios")+"</b>."}</div>
+  </div>`;
+}
+function pgBindEditor(){
+  const box = $("#pagosCard .pgpay[data-pge]"); if(!box) return;
+  const [pid, ym] = box.dataset.pge.split("|");
+  const p = pagosS().find(x=>x.id===pid); if(!p) return;
+  const ok = ()=>{
+    const monto = Math.round(parseL(box.querySelector(".pge-monto").value)*100)/100;
+    const fecha = box.querySelector(".pge-fch").value || hoyISO();
+    const medio = box.querySelector(".pge-medio").value;
+    if(!(monto>0)){ toast("Escribe el valor"); box.querySelector(".pge-monto").focus(); return; }
+    const yaPagado = !!pagoHecho(p,ym);
+    if(yaPagado) pgEditar(p, ym, monto, fecha, medio); else pgRegistrar(p, ym, monto, fecha, medio);
+    PG_CELDA = ""; save(); renderAll();
+    toast(yaPagado ? "Valor de "+mesNom(ym)+" actualizado: "+fmt(monto) : "✓ "+p.nom+" · "+mesNom(ym)+" pagado ("+fmt(monto)+")");
+  };
+  box.querySelector(".pge-ok").addEventListener("click", ok);
+  box.querySelector(".pge-monto").addEventListener("keydown", e=>{ if(e.key==="Enter") ok(); });
+  const del = box.querySelector(".pge-del");
+  if(del) del.addEventListener("click", ()=>{
+    const r = pagoHecho(p,ym); if(!r) return;
+    if(!confirm("¿Desmarcar "+p.nom+" de "+mesNom(ym)+"?\nSe borrará el gasto de "+fmt(r.monto)+" del historial.")) return;
+    pgDesmarcar(p, ym); PG_CELDA = ""; save(); renderAll(); toast("Pago desmarcado");
+  });
+  box.querySelector(".pge-x").addEventListener("click", ()=>{ PG_CELDA = ""; renderPagos(); });
+}
+
 function renderPagos(){
-  const P = pagosS(), ym = MES;
+  const P = pagosS(), hoyYm = hoyISO().slice(0,7);
+  if(PG_MES_SRC !== MES){ PG_MES = MES; PG_MES_SRC = MES; PG_ANIO = Number(MES.slice(0,4)); }
   fillSel($("#pgCat"), S.categorias.gasto);
   fillSel($("#pgMedio"), S.medios);
-  const filas = P.map(p=>({p, st:estadoPago(p,ym), h:pagoHecho(p,ym), v:diaVence(ym,p.dia)}));
-  const total  = filas.reduce((t,f)=>t+Number(f.h ? f.h.monto : f.p.monto||0),0);
-  const pagado = filas.reduce((t,f)=>t+(f.h ? Number(f.h.monto||0) : 0),0);
-  const cnt = st => filas.filter(f=>f.st===st).length;
+  if(!$("#pgDesde").value) $("#pgDesde").value = hoyYm;
 
   if(!P.length){
-    $("#pgResumen").innerHTML = "";
+    $("#pgCtl").innerHTML = ""; $("#pgResumen").innerHTML = ""; $("#pagosCard").classList.remove("ancho");
+    $("#mesLbl1").textContent = mesNom(MES);
     $("#pgLista").innerHTML = '<div class="empty" style="padding:16px 6px">Agrega tus servicios (luz, agua, internet…) y tus cuotas mensuales.<br>Aquí te recordaré cuáles vencen y cuáles ya pagaste.</div>';
     $("#pgForm").open = true;
     return;
   }
+
+  /* controles: vista y navegación */
+  const etiqueta = PG_VISTA==="mes" ? mesNom(PG_MES) : "Año "+PG_ANIO;
+  const enHoy = PG_VISTA==="mes" ? PG_MES===hoyYm : PG_ANIO===Number(hoyYm.slice(0,4));
+  $("#pgCtl").innerHTML = `
+    <div class="seg">
+      <button data-pgv="mes" class="${PG_VISTA==="mes"?"on":""}">Por mes</button>
+      <button data-pgv="todos" class="${PG_VISTA==="todos"?"on":""}">Todos los meses</button>
+    </div>
+    <div class="pgnav">
+      <button data-pgnav="-1" title="Anterior">◀</button><b>${etiqueta}</b><button data-pgnav="1" title="Siguiente">▶</button>
+      ${enHoy ? "" : `<button class="hoy" data-pghoy="1">Hoy</button>`}
+    </div>`;
+  $("#mesLbl1").textContent = PG_VISTA==="mes" ? "" : "historial";
+  $$("#pgCtl [data-pgv]").forEach(b=>b.addEventListener("click",()=>{ PG_VISTA = b.dataset.pgv; PG_CELDA = ""; renderPagos(); }));
+  $$("#pgCtl [data-pgnav]").forEach(b=>b.addEventListener("click",()=>{
+    const n = Number(b.dataset.pgnav);
+    if(PG_VISTA==="mes") PG_MES = ymAdd(PG_MES, n); else PG_ANIO += n;
+    PG_CELDA = ""; renderPagos();
+  }));
+  const bh = $("#pgCtl [data-pghoy]");
+  if(bh) bh.addEventListener("click",()=>{ PG_MES = hoyYm; PG_ANIO = Number(hoyYm.slice(0,4)); PG_CELDA = ""; renderPagos(); });
+
+  $("#pagosCard").classList.toggle("ancho", PG_VISTA==="todos");
+  if(PG_VISTA==="todos"){ renderPagosAnio(P); return; }
+
+  /* ===== vista por mes ===== */
+  const ym = PG_MES;
+  const filas = P.filter(p=>ym >= pagoDesde(p))
+    .map(p=>({p, st:estadoPago(p,ym), h:pagoHecho(p,ym), v:diaVence(ym,p.dia)}));
+  const total  = filas.reduce((t,f)=>t+Number(f.h ? f.h.monto : f.p.monto||0),0);
+  const pagado = filas.reduce((t,f)=>t+(f.h ? Number(f.h.monto||0) : 0),0);
+  const cnt = st => filas.filter(f=>f.st===st).length;
   const pct = total>0 ? pagado/total*100 : 0;
-  $("#pgResumen").innerHTML = `
+  $("#pgResumen").innerHTML = filas.length ? `
     <div class="pgsum"><span>Pagado <b class="pos">${fmt(pagado)}</b> de <b>${fmt(total)}</b></span>
-      <span style="color:var(--muted)">Falta ${fmt(Math.max(0,total-pagado))}</span></div>
+      <span style="color:var(--muted)">${total-pagado>0.004 ? "Falta "+fmt(total-pagado) : "✓ Todo pagado"}</span></div>
     <div class="bar"><span style="width:${pct}%;background:var(--ok)"></span></div>
     <div class="pgstats">
       ${cnt("vencido")?`<span class="badge pag">${cnt("vencido")} vencido(s)</span>`:""}
       ${cnt("pronto")?`<span class="badge late">${cnt("pronto")} por vencer</span>`:""}
       ${cnt("pendiente")?`<span class="badge ok">${cnt("pendiente")} pendiente(s)</span>`:""}
       ${cnt("pagado")?`<span class="badge cob">${cnt("pagado")} pagado(s)</span>`:""}
-    </div>`;
+    </div>` : "";
 
   const GR = [["vencido","🔴 Vencidos"],["pronto","🟠 Vencen pronto"],["pendiente","⚪ Pendientes"],["pagado","✅ Pagados"]];
-  const esMesHoy = ym===hoyISO().slice(0,7);
-  $("#pgLista").innerHTML = GR.map(([st,tit])=>{
+  $("#pgLista").innerHTML = !filas.length
+    ? '<div class="empty" style="padding:14px 6px">No hay pagos para este mes.</div>'
+    : GR.map(([st,tit])=>{
     const fs = filas.filter(f=>f.st===st).sort((x,y)=>(Number(x.p.dia)||0)-(Number(y.p.dia)||0));
     if(!fs.length) return "";
     return `<div class="pggrp ${st}">${tit}</div>` + fs.map(({p,h,v})=>{
       let info = (p.tipo==="deuda"?"Deuda mensual":"Servicio") + " · día " + (Number(p.dia)||1);
       if(st==="vencido") info += " · venció el " + fechaSinAnio(v);
       if(st==="pronto"){ const dd = diasPara(v); info += dd===0 ? " · vence HOY" : dd===1 ? " · vence mañana" : " · vence en "+dd+" días"; }
-      if(st==="pagado" && h) info += " · " + esc(p.cat||"");
-      const abierto = PAGO_ABIERTO===p.id && !h;
+      if(st==="pagado" && h && Math.abs(Number(h.monto)-Number(p.monto||0))>0.004) info += " · normal "+fmt(p.monto);
       return `
       <div class="pgrow ${st}">
         <span class="pgico">${icoPago(p)}</span>
         <div class="pgtx"><b>${esc(p.nom)}</b><small>${info}</small></div>
         <div class="pgm">${fmt(h ? h.monto : p.monto)}</div>
         <div class="pgac">
-          ${h ? `<button class="pgok" data-pgundo="${p.id}" title="Desmarcar pago">✓ ${fechaSinAnio(h.fecha)}</button>`
-              : `<button class="btn sm" data-pgpay="${p.id}">Pagar</button>`}
-          <button class="iconbtn" data-pged="${p.id}" title="Editar">✎</button>
+          ${h ? `<button class="pgok" data-pgcel="${p.id}|${ym}" title="Ver o cambiar el valor de este mes">✓ ${fechaSinAnio(h.fecha)}</button>`
+              : `<button class="btn sm" data-pgcel="${p.id}|${ym}">Pagar</button>`}
+          <button class="iconbtn" data-pged="${p.id}" title="Editar el pago mensual">✎</button>
           <button class="iconbtn" data-pgdel="${p.id}" title="Eliminar">✕</button>
         </div>
-        ${abierto ? `
-        <div class="pgpay">
-          <div class="formgrid" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">
-            <div><label>Monto pagado (L)</label><input id="pgpMonto" type="text" inputmode="decimal" value="${Number(p.monto||0)||""}"></div>
-            <div><label>Fecha</label><input id="pgpFch" type="date" value="${esMesHoy ? hoyISO() : v}"></div>
-            <div><label>Pagado con</label><select id="pgpMedio">${S.medios.map(m=>`<option ${m===p.medio?"selected":""}>${esc(m)}</option>`).join("")}</select></div>
-            <div class="row" style="gap:6px;flex-wrap:nowrap">
-              <button class="btn sm" data-pgok="${p.id}" style="flex:1">Confirmar</button>
-              <button class="btn ghost sm" data-pgx="1">Cancelar</button>
-            </div>
-          </div>
-          <div class="note" style="margin-top:6px">Se anota como gasto en <b>${esc(p.cat||"Servicios")}</b>.</div>
-        </div>` : ""}
+        ${PG_CELDA===p.id+"|"+ym ? pgEditorHTML(p, ym) : ""}
       </div>`;}).join("");
   }).join("");
+  pgBindComunes(P);
+}
 
-  /* eventos */
-  $$("#pgLista [data-pgpay]").forEach(b=>b.addEventListener("click",()=>{
-    PAGO_ABIERTO = PAGO_ABIERTO===b.dataset.pgpay ? "" : b.dataset.pgpay; renderPagos();
-    const i=$("#pgpMonto"); if(i){ i.focus(); i.select(); } }));
-  const px = $("#pgLista [data-pgx]"); if(px) px.addEventListener("click",()=>{ PAGO_ABIERTO=""; renderPagos(); });
-  const pok = $("#pgLista [data-pgok]");
-  if(pok){
-    const pagar = ()=>{
-      const p = P.find(x=>x.id===pok.dataset.pgok); if(!p) return;
-      const monto = Math.round(parseL($("#pgpMonto").value)*100)/100;
-      const fecha = $("#pgpFch").value || hoyISO();
-      if(!(monto>0)){ toast("Escribe cuánto pagaste"); $("#pgpMonto").focus(); return; }
-      const mov = {id:id(), fecha, tipo:"gasto", cat:p.cat||"Servicios", desc:"Pago mensual: "+p.nom, medio:$("#pgpMedio").value, monto};
-      S.movimientos.push(mov);
-      (S.pagosHechos[ym] = S.pagosHechos[ym] || {})[p.id] = {fecha, movId:mov.id, monto};
-      PAGO_ABIERTO = ""; save(); renderAll();
-      toast("✓ "+p.nom+" pagado · anotado como gasto de "+fmt(monto));
-    };
-    pok.addEventListener("click",pagar);
-    $("#pgpMonto").addEventListener("keydown",e=>{ if(e.key==="Enter") pagar(); });
+/* ===== vista de todos los meses (un año) ===== */
+function renderPagosAnio(P){
+  const anio = PG_ANIO, hoyYm = hoyISO().slice(0,7);
+  /* se muestran los meses desde que empezó el primer pago (no los meses vacíos de antes) */
+  const primero = P.map(pagoDesde).sort()[0] || hoyYm;
+  const desdeIdx = Number(primero.slice(0,4)) < anio ? 0 : Number(primero.slice(0,4)) > anio ? 12 : Number(primero.slice(5))-1;
+  if(desdeIdx>=12){
+    $("#pgResumen").innerHTML = "";
+    $("#pgLista").innerHTML = `<div class="empty">Tus pagos empiezan en ${mesNom(primero)}. Usa ▶ para avanzar.</div>`;
+    pgBindComunes(P); return;
   }
-  $$("#pgLista [data-pgundo]").forEach(b=>b.addEventListener("click",()=>{
-    const p = P.find(x=>x.id===b.dataset.pgundo); if(!p) return;
-    const r = pagoHecho(p,ym); if(!r) return;
-    if(!confirm("¿Desmarcar el pago de "+p.nom+"?\nSe borrará el gasto de "+fmt(r.monto)+" que se anotó en el historial.")) return;
-    S.movimientos = S.movimientos.filter(m=>m.id!==r.movId);
-    delete S.pagosHechos[ym][p.id];
-    save(); renderAll(); toast("Pago desmarcado");
+  const meses = Array.from({length:12-desdeIdx},(_,i)=>anio+"-"+String(desdeIdx+i+1).padStart(2,"0"));
+  const ordenados = P.slice().sort((a,b)=>(Number(a.dia)||0)-(Number(b.dia)||0) || a.nom.localeCompare(b.nom,"es"));
+  let pagadoAnio = 0, nVencidos = 0;
+  const totMes = meses.map(()=>0);
+  const filas = ordenados.map(p=>{
+    let totP = 0;
+    const celdas = meses.map((ym,i)=>{
+      const h = pagoHecho(p,ym), activo = ym >= pagoDesde(p);
+      const st = h ? "pagado" : !activo ? "na" : estadoPago(p,ym);
+      if(h){ totP += Number(h.monto||0); totMes[i] += Number(h.monto||0); }
+      if(st==="vencido") nVencidos++;
+      const txt = st==="pagado" ? `✓<small>${numCorto(h.monto)}</small>`
+                : st==="vencido" ? `✗<small>debe</small>`
+                : st==="pronto" ? `!<small>pronto</small>`
+                : st==="na" ? "·" : `○`;
+      const tit = mesNom(ym)+": "+(st==="pagado" ? "pagado "+fmt(h.monto)+" el "+fechaCorta(h.fecha)
+                : st==="vencido" ? "sin pagar (vencido)" : st==="na" ? "antes de empezar este pago" : "pendiente");
+      return `<td><button class="pgc ${st} ${PG_CELDA===p.id+"|"+ym?"sel":""}" data-pgcel="${p.id}|${ym}" title="${esc(tit)}">${txt}</button></td>`;
+    }).join("");
+    pagadoAnio += totP;
+    return `<tr><td class="pgn">${icoPago(p)} ${esc(p.nom)}<small>día ${Number(p.dia)||1} · ${fmt(p.monto)}</small></td>${celdas}
+      <td class="tot">${fmt(totP)}</td></tr>`;
+  }).join("");
+  $("#pgResumen").innerHTML = `
+    <div class="pgsum"><span>Pagado en ${anio}: <b class="pos">${fmt(pagadoAnio)}</b></span>
+      <span style="color:var(--muted)">${nVencidos ? nVencidos+" mes(es) sin pagar" : "✓ Sin meses atrasados"}</span></div>
+    <div class="note" style="margin-bottom:8px">Toca cualquier mes para marcarlo pagado o cambiar su valor.</div>`;
+  const sel = PG_CELDA ? PG_CELDA.split("|") : null;
+  const pSel = sel ? P.find(x=>x.id===sel[0]) : null;
+  $("#pgLista").innerHTML = `
+    <div class="pgtblwrap"><table class="pgtbl">
+      <thead><tr><th style="text-align:left">Pago</th>${meses.map(ym=>`<th class="${ym===hoyYm?"cur":""}">${MESES[Number(ym.slice(5))-1].slice(0,3)}</th>`).join("")}<th style="text-align:right">Total</th></tr></thead>
+      <tbody>${filas}</tbody>
+      <tfoot><tr><td style="text-align:left">Pagado</td>${totMes.map(t=>`<td>${t?numCorto(t):"—"}</td>`).join("")}<td class="tot">${fmt(pagadoAnio)}</td></tr></tfoot>
+    </table></div>
+    <div class="note" style="margin-top:6px">✓ pagado · ✗ vencido sin pagar · ! vence pronto · ○ pendiente · · todavía no existía</div>
+    ${pSel ? pgEditorHTML(pSel, sel[1]) : ""}`;
+  pgBindComunes(P);
+  const box = $("#pagosCard .pgpay[data-pge]"); if(box) box.scrollIntoView({block:"nearest"});
+}
+
+/* eventos compartidos por las dos vistas */
+function pgBindComunes(P){
+  $$("#pgLista [data-pgcel]").forEach(b=>b.addEventListener("click",()=>{
+    PG_CELDA = PG_CELDA===b.dataset.pgcel ? "" : b.dataset.pgcel; renderPagos();
+    const i = $("#pagosCard .pge-monto"); if(i){ i.focus(); i.select(); }
   }));
+  pgBindEditor();
   $$("#pgLista [data-pged]").forEach(b=>b.addEventListener("click",()=>{
     const p = P.find(x=>x.id===b.dataset.pged); if(!p) return;
     PAGO_EDIT = p.id;
     $("#pgNom").value = p.nom; $("#pgTipo").value = p.tipo||"servicio"; $("#pgDia").value = p.dia||"";
     $("#pgMonto").value = Number(p.monto||0)||""; $("#pgCat").value = p.cat||"Servicios"; $("#pgMedio").value = p.medio||S.medios[0];
+    $("#pgDesde").value = pagoDesde(p);
     $("#pgAdd").textContent = "Guardar cambios"; $("#pgCancel").style.display = "";
     $("#pgFormSum").textContent = "✎ Editando: "+p.nom;
     $("#pgForm").open = true; $("#pgForm").scrollIntoView({behavior:"smooth",block:"center"}); $("#pgNom").focus();
@@ -1445,6 +1603,7 @@ function pgLimpiarForm(){
   if(S.categorias.gasto.includes("Servicios")) $("#pgCat").value = "Servicios";
   $("#pgAdd").textContent = "Agregar"; $("#pgCancel").style.display = "none";
   $("#pgFormSum").textContent = "＋ Agregar pago mensual";
+  $("#pgDesde").value = hoyISO().slice(0,7);
 }
 
 /* ================= FINANCIAMIENTOS (módulo aislado) ================= */
@@ -2489,7 +2648,8 @@ $("#pgAdd").addEventListener("click",()=>{
   const monto = Math.max(0, Math.round(parseL($("#pgMonto").value)*100)/100);
   if(!nom){ toast("Escribe el nombre del pago"); $("#pgNom").focus(); return; }
   if(!(dia>=1 && dia<=31)){ toast("El día de pago va del 1 al 31"); $("#pgDia").focus(); return; }
-  const datos = {nom, tipo:$("#pgTipo").value, dia, monto, cat:$("#pgCat").value, medio:$("#pgMedio").value};
+  const datos = {nom, tipo:$("#pgTipo").value, dia, monto, cat:$("#pgCat").value, medio:$("#pgMedio").value,
+    desde: $("#pgDesde").value || hoyISO().slice(0,7)};
   pagosS();
   if(PAGO_EDIT){
     const p = S.pagos.find(x=>x.id===PAGO_EDIT); if(p) Object.assign(p, datos);
