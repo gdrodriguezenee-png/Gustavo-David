@@ -6,22 +6,24 @@
 <title>Finanzas del Hogar</title>
 <style>
   :root{
-    --bg:#f4f6fa; --card:#ffffff; --ink:#16202e; --muted:#6b7a8f;
-    --line:#e3e8f0; --brand:#1f6feb; --brand-soft:#e8f0fe;
-    --ok:#0f9d58; --ok-soft:#e6f5ec; --bad:#d93636; --bad-soft:#fdecec;
-    --warn:#e08a00; --warn-soft:#fdf3e2; --radius:14px;
+    color-scheme:dark;
+    --bg:#0d131c; --card:#161e2b; --ink:#e4eaf3; --muted:#8e9bb0;
+    --line:#263244; --brand:#4d8eff; --brand-soft:#1b2b47;
+    --ok:#34c27a; --ok-soft:#14321f; --bad:#f06464; --bad-soft:#3a1b1f;
+    --warn:#f0a53a; --warn-soft:#3a2b12; --radius:14px;
+    --soft:#1e2838; --soft2:#1a2331; --input:#111926; --tagink:#b4c1d4;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:15px}
-  header{background:#12243d;color:#fff;padding:18px 22px;display:flex;flex-wrap:wrap;
+  header{background:#0a1018;border-bottom:1px solid var(--line);color:#fff;padding:18px 22px;display:flex;flex-wrap:wrap;
     align-items:center;gap:14px;justify-content:space-between}
   header h1{margin:0;font-size:19px;font-weight:650;letter-spacing:.2px}
   header .sub{color:#9fb3cd;font-size:13px;margin-top:2px}
   .monthbox{display:flex;align-items:center;gap:8px}
-  .monthbox input{padding:8px 10px;border-radius:9px;border:1px solid #35507a;
-    background:#1c3557;color:#fff}
-  nav{background:#fff;border-bottom:1px solid var(--line);display:flex;gap:2px;padding:0 14px;
+  .monthbox input{padding:8px 10px;border-radius:9px;border:1px solid #2e3f57;
+    background:#1a2638;color:#fff}
+  nav{background:var(--card);border-bottom:1px solid var(--line);display:flex;gap:2px;padding:0 14px;
     overflow-x:auto;position:sticky;top:0;z-index:20}
   nav button{background:none;border:none;padding:14px 16px;font-size:14px;font-weight:600;
     color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
@@ -40,35 +42,35 @@
   .pos{color:var(--ok)} .neg{color:var(--bad)} .neu{color:var(--brand)}
   label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:600}
   input,select,textarea{width:100%;padding:10px 11px;border:1px solid var(--line);
-    border-radius:10px;font-size:14px;font-family:inherit;background:#fff;color:var(--ink)}
+    border-radius:10px;font-size:14px;font-family:inherit;background:var(--input);color:var(--ink)}
   input:focus,select:focus{outline:2px solid var(--brand-soft);border-color:var(--brand)}
   .formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end}
   .btn{background:var(--brand);color:#fff;border:none;padding:11px 18px;border-radius:10px;
     font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
   .btn:hover{filter:brightness(1.08)}
-  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .btn.ghost{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
   .btn.danger{background:var(--bad)}
   .btn.sm{padding:7px 12px;font-size:13px}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-  .seg{display:inline-flex;background:#eef2f7;border-radius:10px;padding:3px}
+  .seg{display:inline-flex;background:var(--input);border-radius:10px;padding:3px}
   .seg button{border:none;background:none;padding:8px 15px;border-radius:8px;font-size:13px;
     font-weight:600;color:var(--muted);cursor:pointer}
-  .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .seg button.on{background:var(--soft);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
   table{width:100%;border-collapse:collapse;font-size:14px}
   th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);
     padding:9px 8px;border-bottom:1px solid var(--line)}
-  td{padding:10px 8px;border-bottom:1px solid #f0f3f8;vertical-align:middle}
+  td{padding:10px 8px;border-bottom:1px solid var(--soft2);vertical-align:middle}
   tr:last-child td{border-bottom:none}
   td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-  .cellinput{padding:7px 9px;border:1px solid transparent;background:#f7f9fc;border-radius:8px}
-  .cellinput:hover{border-color:var(--line);background:#fff}
+  .cellinput{padding:7px 9px;border:1px solid transparent;background:var(--soft2);border-radius:8px}
+  .cellinput:hover{border-color:var(--line);background:var(--input)}
   .cellinput.money{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
   .pesorow{display:flex;align-items:center;gap:8px;margin-top:7px;padding-right:2px}
   .pesorow .pct{font-size:11px;color:var(--muted);white-space:nowrap;flex:0 0 auto;
     min-width:32px;text-align:right;font-variant-numeric:tabular-nums}
   /* ----- financiamientos ----- */
   .fin{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
-  .fin.saldado{background:#fafbfd}
+  .fin.saldado{background:var(--soft2)}
   .fin .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
   .fin .who{font-size:15px;font-weight:650}
   .fin .what{font-size:12.5px;color:var(--muted);margin-top:2px}
@@ -82,25 +84,25 @@
   .fin details[open] summary::before{content:"▾ "}
   .cuotas{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px;margin-top:11px}
   .cuota{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 10px;
-    border:1px solid var(--line);border-radius:9px;font-size:12.5px;cursor:pointer;background:#fff;
+    border:1px solid var(--line);border-radius:9px;font-size:12.5px;cursor:pointer;background:var(--input);
     text-align:left;font-family:inherit;color:var(--ink)}
   .cuota:hover{border-color:var(--brand)}
   .cuota b{font-variant-numeric:tabular-nums}
   .cuota .fch{font-size:11px;color:var(--muted);display:block;font-weight:400}
-  .cuota.pagada{background:var(--ok-soft);border-color:#bfe5cd}
-  .cuota.pagada b{color:var(--ok)} .cuota.pagada .fch{color:#4a8f68}
-  .cuota.vencida{background:var(--bad-soft);border-color:#f5c9c9}
-  .cuota.vencida b{color:var(--bad)} .cuota.vencida .fch{color:#b05555}
+  .cuota.pagada{background:var(--ok-soft);border-color:#25603e}
+  .cuota.pagada b{color:var(--ok)} .cuota.pagada .fch{color:#6fbf92}
+  .cuota.vencida{background:var(--bad-soft);border-color:#6b2e33}
+  .cuota.vencida b{color:var(--bad)} .cuota.vencida .fch{color:#e08a8a}
   .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px}
   .badge.cob{background:var(--ok-soft);color:var(--ok)}
   .badge.pag{background:var(--bad-soft);color:var(--bad)}
-  .badge.ok{background:#eef2f7;color:#43536b}
+  .badge.ok{background:var(--soft);color:var(--tagink)}
   .badge.late{background:var(--warn-soft);color:var(--warn)}
   .tag{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11.5px;font-weight:600;
-    background:#eef2f7;color:#43536b}
+    background:var(--soft);color:var(--tagink)}
   .tag.in{background:var(--ok-soft);color:var(--ok)}
   .tag.out{background:var(--bad-soft);color:var(--bad)}
-  .bar{height:9px;background:#eef2f7;border-radius:6px;overflow:hidden}
+  .bar{height:9px;background:var(--soft);border-radius:6px;overflow:hidden}
   .bar > span{display:block;height:100%;border-radius:6px;background:var(--brand)}
   .bar.over > span{background:var(--bad)}
   .bar.near > span{background:var(--warn)}
@@ -114,18 +116,18 @@
   .legend div{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .donutwrap{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
   .iconbtn{background:none;border:none;cursor:pointer;color:var(--muted);font-size:15px;padding:4px 6px;border-radius:6px}
-  .iconbtn:hover{background:#f0f3f8;color:var(--bad)}
+  .iconbtn:hover{background:var(--soft2);color:var(--bad)}
   .note{font-size:12.5px;color:var(--muted);line-height:1.55}
-  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#12243d;color:#fff;
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#26354b;color:#fff;
     padding:12px 20px;border-radius:11px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
   .toast.show{opacity:1}
   .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
   /* ----- pantalla de bloqueo ----- */
   #gate{position:fixed;inset:0;z-index:200;
-    background:linear-gradient(160deg,#12243d 0%,#1b3557 100%);
+    background:linear-gradient(160deg,#070b11 0%,#121c2b 100%);
     display:flex;align-items:center;justify-content:center;padding:20px}
   #gate.hidden{display:none}
-  .gatebox{background:#fff;border-radius:18px;padding:30px 28px;width:100%;max-width:400px;
+  .gatebox{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:30px 28px;width:100%;max-width:400px;
     box-shadow:0 20px 60px rgba(0,0,0,.35)}
   .gatebox .lockicon{font-size:30px;line-height:1}
   .gatebox h2{margin:12px 0 6px;font-size:19px}
@@ -136,15 +138,15 @@
   .gatemsg.err{color:var(--bad)} .gatemsg.ok{color:var(--ok)}
   .gatefoot{margin-top:18px;font-size:12px;color:var(--muted);line-height:1.6;
     border-top:1px solid var(--line);padding-top:14px}
-  .strength{height:5px;background:#eef2f7;border-radius:4px;margin-top:7px;overflow:hidden}
+  .strength{height:5px;background:var(--soft);border-radius:4px;margin-top:7px;overflow:hidden}
   .strength > span{display:block;height:100%;width:0;transition:.2s}
-  .lockbtn{background:#1c3557;border:1px solid #35507a;color:#cfe0f5;padding:8px 14px;
+  .lockbtn{background:#1a2638;border:1px solid #2e3f57;color:#cfe0f5;padding:8px 14px;
     border-radius:9px;font-size:13px;font-weight:600;cursor:pointer}
-  .lockbtn:hover{background:#254470}
+  .lockbtn:hover{background:#24344c}
   /* ----- reparto de dinero ----- */
-  .rpwrap{background:#f7f9fc;border-radius:11px;padding:13px 14px;margin-top:14px}
+  .rpwrap{background:var(--soft2);border-radius:11px;padding:13px 14px;margin-top:14px}
   .rpwrap .lbl{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:7px;flex-wrap:wrap;gap:6px}
-  .rpbar{height:12px;background:#e7ecf3;border-radius:7px;overflow:hidden;display:flex}
+  .rpbar{height:12px;background:var(--soft);border-radius:7px;overflow:hidden;display:flex}
   .rpbar i{display:block;height:100%}
   .rpbar i.us{background:var(--brand)} .rpbar i.ex{background:var(--bad)}
   tr.rpsald td{background:var(--ok-soft)}
@@ -154,13 +156,13 @@
   .lnk:hover{text-decoration:underline}
   .lnk.mut{color:var(--muted)}
   .rpitem{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:8px 0;
-    border-bottom:1px solid #f0f3f8}
+    border-bottom:1px solid var(--soft2)}
   .rpitem:last-child{border-bottom:none}
   .rpitem .rn{font-weight:600}
   .rpitem .rv{font-variant-numeric:tabular-nums;white-space:nowrap}
   /* ----- maiz / cosechas ----- */
   .mzd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
-    padding:10px 0;border-bottom:1px solid #f0f3f8}
+    padding:10px 0;border-bottom:1px solid var(--soft2)}
   .mzd:last-child{border-bottom:none}
   .mzd .q{font-size:13.5px;font-weight:650}
   .mzd .c{font-size:12px;color:var(--muted);margin-top:2px}
@@ -548,6 +550,7 @@
     <div class="card">
       <h2>Deudas y compras <span class="hint">lo que marques pagado se suma a los gastos</span></h2>
       <div class="formgrid" style="margin-bottom:12px">
+        <div><label>Fecha</label><input type="date" id="mzdFch"></div>
         <div><label>A quién</label><input id="mzdPers" placeholder="Ej. Lester"></div>
         <div><label>Por qué</label><input id="mzdConc" placeholder="Ej. Préstamo"></div>
         <div><label>Monto (L)</label><input id="mzdMonto" type="text" inputmode="decimal" placeholder="0.00"></div>
@@ -872,7 +875,7 @@ function renderNet(){
     <text x="${W}" y="70" font-size="12.5" fill="#16202e" font-weight="700" text-anchor="end">${esc(fmt(d))}</text>
     <rect x="0" y="78" width="${wD.toFixed(1)}" height="26" rx="6" fill="#d93636"/>
 
-    <line x1="0" y1="124" x2="${W}" y2="124" stroke="#e3e8f0" stroke-width="1"/>
+    <line x1="0" y1="124" x2="${W}" y2="124" stroke="#263244" stroke-width="1"/>
     <text x="0" y="146" font-size="11" fill="#6b7a8f" font-weight="600">PATRIMONIO NETO</text>
     <text x="${W}" y="150" font-size="19" fill="${netCol}" font-weight="700" text-anchor="end">${esc(fmt(n))}</text>
     <text x="0" y="168" font-size="10.5" fill="#6b7a8f">${n>=0?"Te sobra después de pagar todo":"Debes más de lo que tienes"}</text>`;
@@ -895,7 +898,7 @@ function renderDonut(ms){
   const total = items.reduce((a,b)=>a+b[1],0);
   const svg = $("#donut"), leg = $("#legend");
   if(!total){
-    svg.innerHTML = '<circle cx="60" cy="60" r="42" fill="none" stroke="#eef2f7" stroke-width="16"/>';
+    svg.innerHTML = '<circle cx="60" cy="60" r="42" fill="none" stroke="#1e2838" stroke-width="16"/>';
     leg.innerHTML = '<div class="empty" style="padding:0">Aún no hay gastos este mes.</div>';
     return;
   }
@@ -1005,7 +1008,7 @@ function renderPresu(){
     const totalLim = S.categorias.gasto.reduce((a,c)=>a+Number(S.presupuesto[c]||0),0);
     const totalG = suma(ms,"gasto");
     $("#presuProg").insertAdjacentHTML("afterbegin",
-      `<div style="background:#f7f9fc;border-radius:10px;padding:12px;margin-bottom:16px;font-size:13.5px">
+      `<div style="background:var(--soft2);border-radius:10px;padding:12px;margin-bottom:16px;font-size:13.5px">
          <b>Total:</b> ${fmt(totalG)} de ${fmt(totalLim)}
          <span style="color:${totalG>totalLim?"var(--bad)":"var(--ok)"};font-weight:600">
          (${totalLim>0?(totalG/totalLim*100).toFixed(0):0}%)</span></div>`);
@@ -1310,7 +1313,7 @@ function renderReparto(){
         data-rtas="${p.id}" value="${Number(p.tasa||0)||""}" placeholder="\u2014"></td>
       <td class="num" style="width:150px"><input class="cellinput money" type="text" inputmode="decimal"
         data-rab="${p.id}" value="${ab? fmt(ab) : ""}" placeholder="0.00"
-        style="border-color:${ab>0?"#bcd5f7":"transparent"};background:${ab>0?"#f2f7ff":"#f7f9fc"}">
+        style="border-color:${ab>0?"#2f5590":"transparent"};background:${ab>0?"#17253d":"var(--soft2)"}">
         <div class="rplnks">
           ${ab < sal-0.005 ? `<button class="lnk" data-rtodo="${p.id}">pagar todo</button>` : ""}
           ${ab > 0.005 ? `<button class="lnk mut" data-rcero="${p.id}">quitar</button>` : ""}
@@ -1624,22 +1627,29 @@ function renderMaiz(){
     : '<div class="empty">Anota tu primer gasto y aquí verás en qué se está yendo el dinero.</div>';
 
   /* ---- deudas ---- */
-  const ds = T.ds.slice().sort((a,b)=> (a.pagada?1:0)-(b.pagada?1:0) || a.persona.localeCompare(b.persona,"es"));
-  $("#mzDeudas").innerHTML = ds.length ? ds.map(d=>`
+  /* las pagadas que se quitan de la lista quedan "ocultas": no se ven, pero siguen sumando en los gastos */
+  const ds = T.ds.filter(d=>!d.oculta).sort((a,b)=> (a.pagada?1:0)-(b.pagada?1:0)
+    || String(b.fecha||"").localeCompare(String(a.fecha||"")) || a.persona.localeCompare(b.persona,"es"));
+  const ocultas = T.ds.filter(d=>d.oculta);
+  const totOcultas = r2(ocultas.reduce((a,d)=>a+Number(d.monto||0),0));
+  $("#mzDeudas").innerHTML = (ds.length || ocultas.length) ? ds.map(d=>`
     <div class="mzd">
       <div>
         <div class="q">${esc(d.persona)}
           <span class="badge ${d.pagada?"ok":"pag"}">${d.pagada?"Pagada":"Pendiente"}</span></div>
-        <div class="c">${esc(d.concepto||"Sin detalle")}${d.fecha?" · "+fechaCorta(d.fecha):""}</div>
+        <div class="c">${d.fecha?"📅 "+fechaCorta(d.fecha)+" · ":""}${esc(d.concepto||"Sin detalle")}</div>
+        ${d.pagada&&d.fechaPago?`<div class="c" style="color:var(--ok)">Pagada el ${fechaCorta(d.fechaPago)}</div>`:""}
       </div>
       <div>
         <div class="m" style="color:${d.pagada?"var(--muted)":"var(--bad)"}">${fmt(d.monto)}</div>
         <div class="acts">
           <button class="lnk" data-mzdpag="${d.id}">${d.pagada?"marcar pendiente":"ya la pagué"}</button>
-          <button class="iconbtn" data-mzddel="${d.id}" title="Eliminar">✕</button>
+          <button class="iconbtn" data-mzddel="${d.id}" title="${d.pagada?"Quitar de la lista (sigue contando en los gastos)":"Eliminar"}">✕</button>
         </div>
       </div>
     </div>`).join("") +
+    (ocultas.length ? `<div class="note" style="margin-top:8px">${ocultas.length} pagada(s) quitada(s) de la lista
+       (${fmt(totOcultas)}) siguen contando en los gastos.</div>` : "") +
     `<div style="margin-top:8px;border-top:1px solid var(--line)">
        <div class="rpitem"><span class="rn">Ya pagado <span style="color:var(--muted);font-weight:400">(cuenta como gasto)</span></span>
          <span class="rv" style="font-weight:700;color:var(--ok)">${fmt(T.dPag)}</span></div>
@@ -1655,12 +1665,22 @@ function renderMaiz(){
 
   $$("#mzDeudas [data-mzdpag]").forEach(b=>b.addEventListener("click",()=>{
     const d = mzS().deudas.find(x=>x.id===b.dataset.mzdpag); if(!d) return;
-    d.pagada = !d.pagada; save(); renderMaiz();
+    d.pagada = !d.pagada;
+    if(d.pagada) d.fechaPago = hoyISO(); else delete d.fechaPago;
+    save(); renderMaiz();
     toast(d.pagada ? "Deuda marcada como pagada" : "Deuda pendiente otra vez");
   }));
   $$("#mzDeudas [data-mzddel]").forEach(b=>b.addEventListener("click",()=>{
+    const d = mzS().deudas.find(x=>x.id===b.dataset.mzddel); if(!d) return;
+    if(d.pagada){
+      /* ya pagada: solo se quita de la vista, el monto sigue en "En qué se va el dinero" */
+      if(!confirm("¿Quitar esta deuda pagada de la lista?\nEl monto seguirá contando en los gastos de la cosecha.")) return;
+      d.oculta = true;
+      save(); renderMaiz(); toast("Quitada de la lista · sigue contando en los gastos");
+      return;
+    }
     if(!confirm("¿Eliminar esta deuda?")) return;
-    mzS().deudas = mzS().deudas.filter(x=>x.id!==b.dataset.mzddel);
+    mzS().deudas = mzS().deudas.filter(x=>x.id!==d.id);
     save(); renderMaiz(); toast("Deuda eliminada");
   }));
 
@@ -1825,12 +1845,12 @@ $("#mzdAdd").addEventListener("click",()=>{
   const monto = Math.max(0, r2(parseL($("#mzdMonto").value)));
   if(!persona){ toast("Escribe a quién le debes"); $("#mzdPers").focus(); return; }
   if(!(monto>0)){ toast("El monto debe ser mayor a 0"); $("#mzdMonto").focus(); return; }
-  mzS().deudas.push({id:id(), cos:C.id, fecha:hoyISO(), persona,
+  mzS().deudas.push({id:id(), cos:C.id, fecha:$("#mzdFch").value || hoyISO(), persona,
     concepto:$("#mzdConc").value.trim(), monto, pagada:false});
   if($("#mzdCap").checked) C.capital = r2(Number(C.capital||0) + monto);
   save(); renderMaiz();
   toast($("#mzdCap").checked ? "Deuda agregada y sumada al capital" : "Deuda agregada");
-  $("#mzdPers").value=""; $("#mzdConc").value=""; $("#mzdMonto").value=""; $("#mzdCap").checked=false;
+  $("#mzdPers").value=""; $("#mzdConc").value=""; $("#mzdFch").value=hoyISO(); $("#mzdMonto").value=""; $("#mzdCap").checked=false;
   $("#mzdPers").focus();
 });
 $("#mzdMonto").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#mzdAdd").click(); });
@@ -1874,8 +1894,8 @@ $("#mzCsv").addEventListener("click",()=>{
     ["GASTOS"], ["Fecha","En que","Detalle","Estado","A quien","Monto"]
   ].concat(T.gs.slice().sort((a,b)=>a.fecha<b.fecha?-1:1)
       .map(g=>[g.fecha,g.cat,g.desc,g.pagado?"Pagado":"Fiado",g.quien||"",Number(g.monto||0)]))
-   .concat([[], ["DEUDAS"], ["Persona","Concepto","Estado","Monto"]])
-   .concat(T.ds.map(d=>[d.persona,d.concepto,d.pagada?"Pagada":"Pendiente",Number(d.monto||0)]))
+   .concat([[], ["DEUDAS"], ["Fecha","Persona","Concepto","Estado","Fecha de pago","Monto"]])
+   .concat(T.ds.map(d=>[d.fecha||"",d.persona,d.concepto,d.pagada?"Pagada":"Pendiente",d.fechaPago||"",Number(d.monto||0)]))
    .concat([[], ["VENTAS"], ["Fecha","Comprador","Quintales","Precio","Total"]])
    .concat(T.vs.slice().sort((a,b)=>a.fecha<b.fecha?-1:1)
       .map(v=>[v.fecha,v.comprador,Number(v.qq||0),Number(v.precio||0),Number(v.monto||0)]));
@@ -2153,6 +2173,7 @@ function resetIdle(){
 /* ---------- fechas por defecto del maíz ---------- */
 $("#mzgFch").value = hoyISO();
 $("#mzvFch").value = hoyISO();
+$("#mzdFch").value = hoyISO();
 $("#mzgQuien").disabled = true;
 mzPrevVenta();
 
