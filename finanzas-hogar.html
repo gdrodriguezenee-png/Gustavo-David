@@ -168,6 +168,21 @@
   .mzd .c{font-size:12px;color:var(--muted);margin-top:2px}
   .mzd .m{font-size:13.5px;font-weight:700;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   .mzd .acts{display:flex;gap:12px;align-items:center;margin-top:5px;justify-content:flex-end}
+  .catdet{margin-bottom:12px;border-radius:10px}
+  .catdet summary{list-style:none;cursor:pointer;padding:6px 8px;border-radius:10px}
+  .catdet summary::-webkit-details-marker{display:none}
+  .catdet summary:hover{background:var(--soft2)}
+  .catdet summary .n::after{content:"▸";color:var(--muted);font-size:11px;margin-left:6px}
+  .catdet[open] summary .n::after{content:"▾"}
+  .catdet .cnt{font-size:11px;color:var(--muted);font-weight:400;margin-left:6px}
+  .catdet[open]{background:var(--soft2)}
+  .catlist{padding:4px 10px 10px}
+  .catline{display:grid;grid-template-columns:78px 1fr auto;gap:10px;align-items:baseline;
+    font-size:12.5px;padding:7px 0;border-bottom:1px solid var(--line)}
+  .catline .f{color:var(--muted);white-space:nowrap}
+  .catline .t small{display:block;color:var(--muted);font-size:11.5px;margin-top:1px}
+  .catline .m{font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .catline.tot{border-bottom:none;font-weight:700}
   .chk{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink);font-weight:600}
   .chk input{width:auto;margin:0}
   @media(max-width:600px){ .kpi .value{font-size:22px} header h1{font-size:17px} main{padding:16px 10px 60px} }
@@ -1518,7 +1533,8 @@ const mzSumAb   = d => r2((Array.isArray(d.abonos)?d.abonos:[]).reduce((a,x)=>a+
 const mzAbonado = d => d.resta ? -r2(Number(d.monto||0))
   : d.pagada ? r2(Number(d.monto||0)) : Math.min(r2(Number(d.monto||0)), mzSumAb(d));
 const mzResta   = d => d.resta ? 0 : r2(Number(d.monto||0) - mzAbonado(d));
-let mzAbonoAbierto = "";   /* id de la deuda que tiene abierto el cuadro para restar */
+let mzAbonoAbierto = "";
+const mzCatAbiertas = new Set();   /* categorías abiertas en "En qué se va el dinero" */   /* id de la deuda que tiene abierto el cuadro para restar */
 
 function mzTot(cid){
   const M  = mzS();
@@ -1625,18 +1641,65 @@ function renderMaiz(){
   $("#mzInfo").innerHTML = info;
 
   /* ---- gasto por categoría ---- */
-  const porCat = {};
-  T.gs.forEach(g=>{ porCat[g.cat] = (porCat[g.cat]||0) + Number(g.monto||0); });
-  if(T.dPag>0) porCat["Deudas y compras pagadas"] = r2((porCat["Deudas y compras pagadas"]||0) + T.dPag);
-  const items = Object.entries(porCat).sort((a,b)=>b[1]-a[1]);
-  $("#mzCatHint").textContent = items.length ? fmt(T.gasto)+" en total" : "";
-  $("#mzPorCat").innerHTML = items.length ? items.map((it,i)=>`
-    <div class="catrow">
-      <span class="n"><span class="dot" style="background:${COLORS[i%COLORS.length]}"></span>${esc(it[0])}</span>
-      <span class="v">${fmt(it[1])} · ${(it[1]/T.gasto*100).toFixed(0)}%</span>
-      <div class="bar"><span style="width:${it[1]/T.gasto*100}%;background:${COLORS[i%COLORS.length]}"></span></div>
-    </div>`).join("")
+  /* cada categoría guarda su total y el detalle de lo que la suma (fecha, qué, monto) */
+  const porCat = {}, det = {};
+  const addDet = (cat, fecha, txt, sub, monto) => {
+    porCat[cat] = r2((porCat[cat]||0) + monto);
+    (det[cat] = det[cat] || []).push({fecha:fecha||"", txt, sub, monto:r2(monto)});
+  };
+  T.gs.forEach(g=>addDet(g.cat, g.fecha, g.desc || g.cat,
+    g.pagado ? "Pagado" : "Fiado"+(g.quien?" · "+g.quien:""), Number(g.monto||0)));
+  const DP = "Deudas y compras pagadas";
+  T.ds.forEach(d=>{
+    const quien = d.persona || "", conc = d.concepto || "";
+    const nota  = d.oculta ? " · quitada de la lista" : "";
+    if(d.resta){ addDet(DP, d.fecha, "Resta"+(quien?" · "+quien:""), (conc||"Valor restado"), -Number(d.monto||0)); return; }
+    const abs = Array.isArray(d.abonos) ? d.abonos : [];
+    let usado = 0;
+    abs.forEach(x=>{
+      const m = Math.min(Number(x.monto||0), r2(Number(d.monto||0) - usado)); if(!(m>0)) return;
+      usado = r2(usado + m);
+      addDet(DP, x.fecha, (quien||"Deuda")+" · abono", conc+nota, m);
+    });
+    if(d.pagada){
+      const resto = r2(Number(d.monto||0) - usado);
+      if(resto>0) addDet(DP, d.fechaPago || d.fecha, quien || "Deuda", (abs.length?"Pago final · ":"")+conc+nota, resto);
+    }
+  });
+  const items = Object.entries(porCat).filter(it=>Math.abs(it[1])>0.004 || (det[it[0]]||[]).length)
+    .sort((a,b)=>b[1]-a[1]);
+  $("#mzCatHint").innerHTML = items.length
+    ? fmt(T.gasto)+" en total · <button class='lnk' id='mzCatAll'>"+(mzCatAbiertas.size?"cerrar todo":"ver detalle de todo")+"</button>" : "";
+  $("#mzPorCat").innerHTML = items.length ? items.map((it,i)=>{
+    const col = COLORS[i%COLORS.length], pct = T.gasto>0 ? Math.max(0,it[1]/T.gasto*100) : 0;
+    const lineas = (det[it[0]]||[]).slice().sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
+    return `
+    <details class="catdet" data-cat="${esc(it[0])}" ${mzCatAbiertas.has(it[0])?"open":""}>
+      <summary class="catrow" style="margin-bottom:0">
+        <span class="n"><span class="dot" style="background:${col}"></span>${esc(it[0])}
+          <span class="cnt">${lineas.length} ${lineas.length===1?"cosa":"cosas"}</span></span>
+        <span class="v">${fmt(it[1])} · ${pct.toFixed(0)}%</span>
+        <div class="bar"><span style="width:${pct}%;background:${col}"></span></div>
+      </summary>
+      <div class="catlist">
+        ${lineas.map(l=>`<div class="catline">
+          <span class="f">${l.fecha?fechaCorta(l.fecha):"—"}</span>
+          <span class="t">${esc(l.txt)}${l.sub?`<small>${esc(l.sub)}</small>`:""}</span>
+          <span class="m" style="color:${l.monto<0?"var(--ok)":"var(--ink)"}">${l.monto<0?"− "+fmt(-l.monto):fmt(l.monto)}</span>
+        </div>`).join("")}
+        <div class="catline tot"><span class="f"></span><span class="t">Total</span><span class="m">${fmt(it[1])}</span></div>
+      </div>
+    </details>`;}).join("")
     : '<div class="empty">Anota tu primer gasto y aquí verás en qué se está yendo el dinero.</div>';
+  $$("#mzPorCat details").forEach(el=>el.addEventListener("toggle",()=>{
+    if(el.open) mzCatAbiertas.add(el.dataset.cat); else mzCatAbiertas.delete(el.dataset.cat);
+    const b = $("#mzCatAll"); if(b) b.textContent = mzCatAbiertas.size ? "cerrar todo" : "ver detalle de todo";
+  }));
+  const mzAll = $("#mzCatAll");
+  if(mzAll) mzAll.addEventListener("click",()=>{
+    if(mzCatAbiertas.size) mzCatAbiertas.clear(); else items.forEach(it=>mzCatAbiertas.add(it[0]));
+    renderMaiz();
+  });
 
   /* ---- deudas ---- */
   /* las pagadas que se quitan de la lista quedan "ocultas": no se ven, pero siguen sumando en los gastos */
