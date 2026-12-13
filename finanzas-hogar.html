@@ -225,7 +225,7 @@
   .pgnav button:hover{border-color:var(--brand)}
   .pgnav .hoy{width:auto;padding:0 10px;font-size:12px;font-weight:600}
   .pgtblwrap{overflow-x:auto;margin:0 -4px;padding:0 4px}
-  #pagosCard{min-width:0} #pagosCard.ancho{grid-column:1/-1}
+  #pagosCard{min-width:0;grid-column:1/-1}
   .pgtbl{border-collapse:separate;border-spacing:3px;font-size:12px;width:100%}
   .pgtbl th{font-size:10.5px;padding:4px 2px;text-align:center;border:none}
   .pgtbl th.cur{color:var(--brand)}
@@ -363,30 +363,6 @@
 
 <!-- ================= RESUMEN ================= -->
 <section class="tab active" id="tab-resumen">
-  <div class="grid kpis" style="margin-bottom:16px">
-    <div class="card kpi"><div class="label">Ingresos del mes</div>
-      <div class="value pos" id="kIng">L 0.00</div><div class="foot" id="kIngF">—</div></div>
-    <div class="card kpi"><div class="label">Gastos del mes</div>
-      <div class="value neg" id="kGas">L 0.00</div><div class="foot" id="kGasF">—</div></div>
-    <div class="card kpi"><div class="label">Balance</div>
-      <div class="value" id="kBal">L 0.00</div><div class="foot" id="kBalF">—</div></div>
-    <div class="card kpi"><div class="label">Patrimonio neto</div>
-      <div class="value neu" id="kPat">L 0.00</div><div class="foot" id="kPatF">—</div></div>
-  </div>
-
-  <div class="card" style="margin-bottom:16px">
-    <h2>Registrar movimiento</h2>
-    <div class="formgrid">
-      <div><label>Tipo</label><select id="mTipo"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option></select></div>
-      <div><label>Fecha</label><input type="date" id="mFecha"></div>
-      <div><label>Categoría</label><select id="mCat"></select></div>
-      <div><label>Descripción</label><input id="mDesc" placeholder="Ej. Supermercado"></div>
-      <div><label>Medio de pago</label><select id="mMedio"></select></div>
-      <div><label>Monto (L)</label><input type="number" id="mMonto" step="0.01" min="0" placeholder="0.00"></div>
-      <div><button class="btn" id="mAdd" style="width:100%">Guardar</button></div>
-    </div>
-  </div>
-
   <div class="grid cols2" style="margin-bottom:16px">
     <div class="card" id="pagosCard">
       <h2>Pagos del mes <span class="hint" id="mesLbl1"></span></h2>
@@ -420,11 +396,6 @@
         <p class="note" style="margin:10px 0 0">Al tocar <b>Pagar</b> se anota solo como gasto del mes en la categoría que elijas.
           Cada mes empiezan otra vez sin pagar.</p>
       </details>
-    </div>
-    <div class="card">
-      <h2>Avance del presupuesto <span class="hint" id="mesLbl2"></span></h2>
-      <div id="presuProg"></div>
-      <p class="note" style="margin:14px 0 0">Ajusta los límites en <a href="#" class="goCfg" style="color:var(--brand)">⚙️ Ajustes</a>.</p>
     </div>
   </div>
 
@@ -966,8 +937,6 @@ function fillSel(el, arr, keep){
   if(arr.includes(v)) el.value = v;
 }
 function refreshSelects(){
-  fillSel($("#mCat"), S.categorias[$("#mTipo").value]);
-  fillSel($("#mMedio"), S.medios);
   const cats = [...S.categorias.ingreso, ...S.categorias.gasto];
   const fc = $("#fCat"), prev = fc.value;
   fc.innerHTML = '<option value="">Todas</option>' + cats.map(c=>`<option>${esc(c)}</option>`).join("");
@@ -993,24 +962,7 @@ function recalcUSD(){
 
 /* ---------- render resumen ---------- */
 function renderResumen(){
-  const ms = delMes(MES);
-  const ing = suma(ms,"ingreso"), gas = suma(ms,"gasto"), bal = ing-gas;
-  $("#kIng").textContent = fmt(ing);
-  $("#kGas").textContent = fmt(gas);
-  const kb = $("#kBal");
-  kb.textContent = fmt(bal);
-  kb.className = "value " + (bal>=0?"pos":"neg");
-  $("#kIngF").textContent = ms.filter(m=>m.tipo==="ingreso").length + " movimientos";
-  $("#kGasF").textContent = ms.filter(m=>m.tipo==="gasto").length + " movimientos";
-  $("#kBalF").textContent = ing>0 ? "Ahorro: " + (bal/ing*100).toFixed(1) + "% de los ingresos" : "Sin ingresos registrados";
-
-  const pat = totalActivos()-totalDeudas();
-  const kp = $("#kPat");
-  kp.textContent = fmt(pat);
-  kp.className = "value " + (pat>=0?"pos":"neg");
-  $("#kPatF").textContent = fmt(totalActivos()) + " en activos − " + fmt(totalDeudas()) + " en tarjetas";
   $("#mesLbl1").textContent = mesNom(MES);
-  $("#mesLbl2").textContent = mesNom(MES);
   $("#hdrSub").textContent = "Mes activo: " + mesNom(MES);
 
   renderTrend();
@@ -1114,6 +1066,7 @@ function renderPresu(){
       <input type="number" step="0.01" min="0" data-pcat="${esc(c)}" value="${Number(S.presupuesto[c]||0)}">
     </div>`).join("");
 
+  if(!$("#presuProg")) return;   /* el panel de avance ya no está en Inicio */
   const ms = delMes(MES);
   const gastado = {};
   ms.filter(m=>m.tipo==="gasto").forEach(m=>{ gastado[m.cat]=(gastado[m.cat]||0)+Number(m.monto||0); });
@@ -2602,14 +2555,6 @@ function renderAll(){ refreshSelects(); renderResumen(); renderPagos(); renderMo
 /* ---------- eventos ---------- */
 $("#mesSel").value = MES;
 $("#mesSel").addEventListener("change", e=>{ MES = e.target.value || MES; $("#fMes").value = MES; renderAll(); });
-$("#mFecha").value = hoyISO();
-$("#mTipo").addEventListener("change",()=>fillSel($("#mCat"), S.categorias[$("#mTipo").value], ""));
-
-$("#mAdd").addEventListener("click",()=>{
-  if(addMov($("#mTipo").value,$("#mFecha").value,$("#mCat").value,$("#mDesc").value,$("#mMedio").value,$("#mMonto").value)){
-    $("#mDesc").value=""; $("#mMonto").value=""; }
-});
-$("#mMonto").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#mAdd").click(); });
 ["#fMes","#fTipo","#fCat"].forEach(s=>$(s).addEventListener("change",renderMovs));
 $("#fTxt").addEventListener("input",renderMovs);
 
