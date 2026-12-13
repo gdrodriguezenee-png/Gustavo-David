@@ -244,6 +244,15 @@
   .pgc.sel{outline:2px solid var(--brand);outline-offset:1px}
   .pgtbl tfoot td{font-size:10.5px;color:var(--muted);text-align:center;padding-top:4px;font-variant-numeric:tabular-nums}
   .pgedt{font-size:13px;margin-bottom:9px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .bhc{min-width:70px}
+  .bhc b{font-size:12.5px;color:var(--ink)}
+  .bhc small{font-size:10px}
+  .bhc .baja{color:var(--ok)} .bhc .sube{color:var(--bad)}
+  .bhc.vacio{opacity:.45}
+  .bhc.cur{border-color:var(--brand)}
+  .pgtbl tfoot tr.fila td{font-size:11.5px;font-weight:700;color:var(--ink);padding:5px 2px}
+  .pgtbl tfoot tr.fila td.baja{color:var(--ok)} .pgtbl tfoot tr.fila td.sube{color:var(--bad)}
+  .bhbox{background:var(--soft2);border:1px solid var(--line);border-radius:11px;padding:11px 13px;margin-bottom:12px;font-size:13px;line-height:1.55}
   /* ----- balance: tarjetas tipo banco ----- */
   .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
   .acard{background:var(--soft2);border:1px solid var(--line);border-radius:14px;padding:14px 15px;position:relative}
@@ -475,6 +484,21 @@
       <div class="bgrid" id="gridDeu"></div>
       <p class="note" id="deuNota" style="margin:14px 0 0"></p>
     </div>
+  </div>
+
+  <div class="card" style="margin-top:16px" id="bhCard">
+    <h2>Historial por mes <span class="hint">cuánto debías y cuánto pagaste cada mes</span></h2>
+    <div class="pgctl">
+      <div class="seg" id="bhSeg">
+        <button data-bhv="deudas" class="on">💳 Tarjetas</button>
+        <button data-bhv="cuentas">🏦 Cuentas</button>
+      </div>
+      <div class="pgnav">
+        <button data-bhnav="-1" title="Año anterior">◀</button><b id="bhAnio"></b><button data-bhnav="1" title="Año siguiente">▶</button>
+      </div>
+    </div>
+    <div id="bhResumen"></div>
+    <div id="bhTabla"></div>
   </div>
 
   <div class="card" style="margin-top:16px">
@@ -1134,6 +1158,8 @@ function icoCuenta(n){
 
 /* ---------- tarjetas y activos ---------- */
 function renderPatri(){
+  if(balFoto()) save();
+  renderBalHist();
   const a=totalActivos(), d=totalDeudas(), n=a-d;
   $("#pAct").textContent=fmt(a);
   $("#pDeu").textContent=fmt(d);
@@ -1266,6 +1292,205 @@ function renderPatri(){
     save(); renderAll();
   }));
 }
+
+/* ================= HISTORIAL DE BALANCE POR MES =================
+   Cada mes se guarda una "foto" de los saldos de cuentas y tarjetas (S.balHist["AAAA-MM"]).
+   El mes actual se actualiza solo con lo que tengas arriba; los meses pasados quedan guardados
+   y se pueden corregir a mano. Lo que bajó la deuda de un mes a otro = lo que pagaste.        */
+let BH_ANIO = 0, BH_VISTA = "deudas", BH_CELDA = "";
+const rb = n => Math.round((Number(n)||0)*100)/100;
+function balS(){ if(!S.balHist || typeof S.balHist!=="object") S.balHist = {}; return S.balHist; }
+function balFoto(){
+  const ym = hoyISO().slice(0,7), H = balS();
+  const foto = {tasa: tasaUSD(), cuentas:{}, deudas:{}};
+  S.cuentas.forEach(c=>{ foto.cuentas[c.id] = {nom:c.nom, saldo:rb(c.saldo)}; });
+  S.deudas.forEach(x=>{ const o = {nom:x.nom, saldo:rb(x.saldo)}; if(x.moneda==="USD") o.usd = rb(x.usd); foto.deudas[x.id] = o; });
+  if(JSON.stringify(H[ym]||null) === JSON.stringify(foto)) return false;
+  H[ym] = foto; return true;
+}
+const bhTot = (foto, tipo) => foto ? Object.values(foto[tipo]||{}).reduce((t,o)=>t+Number(o.saldo||0),0) : null;
+
+function renderBalHist(){
+  const H = balS(), hoyYm = hoyISO().slice(0,7), tipo = BH_VISTA;
+  if(!BH_ANIO) BH_ANIO = Number(hoyYm.slice(0,4));
+  const anio = BH_ANIO;
+  $("#bhAnio").textContent = "Año " + anio;
+  $$("#bhSeg [data-bhv]").forEach(b=>b.classList.toggle("on", b.dataset.bhv===tipo));
+
+  /* columnas: del primer al último mes con datos en ese año, sin huecos */
+  const conDatos = Object.keys(H).filter(ym=>ym.slice(0,4)===String(anio)).sort();
+  let cols = [];
+  if(conDatos.length){ for(let ym=conDatos[0]; ym<=conDatos[conDatos.length-1]; ym=ymAdd(ym,1)) cols.push(ym); }
+  const primeroGlobal = Object.keys(H).sort()[0];
+  const btnAnterior = primeroGlobal
+    ? `<button class="btn ghost sm" id="bhPrev">＋ Agregar ${mesNom(ymAdd(primeroGlobal,-1))}</button>` : "";
+
+  if(!cols.length){
+    $("#bhResumen").innerHTML = "";
+    $("#bhTabla").innerHTML = `<div class="empty">No hay datos guardados en ${anio}.</div>`;
+    bhBindPrev(); return;
+  }
+
+  /* filas: todas las tarjetas/cuentas que aparecen en esos meses */
+  const ids = [], nombre = {}, ultimoSaldo = {}, esUsd = {};
+  cols.forEach(ym=>{ const f = H[ym]; if(!f) return;
+    Object.entries(f[tipo]||{}).forEach(([cid,o])=>{
+      if(!ids.includes(cid)) ids.push(cid);
+      nombre[cid] = o.nom; ultimoSaldo[cid] = Number(o.saldo||0);
+      if(o.usd!==undefined) esUsd[cid] = true;
+    }); });
+  const vivos = tipo==="deudas" ? S.deudas : S.cuentas;
+  vivos.forEach(x=>{ if(ids.includes(x.id)) nombre[x.id] = x.nom; });
+  ids.sort((a,b)=>(ultimoSaldo[b]||0)-(ultimoSaldo[a]||0));
+
+  const esDeuda = tipo==="deudas";
+  const flecha = d => {
+    if(Math.abs(d) < 0.5) return `<small>=</small>`;
+    const bueno = esDeuda ? d<0 : d>0;
+    return `<small class="${bueno?"baja":"sube"}">${d<0?"▼":"▲"}${numCorto(Math.abs(d))}</small>`;
+  };
+  const filas = ids.map(cid=>{
+    const celdas = cols.map(ym=>{
+      const o = H[ym] && H[ym][tipo] ? H[ym][tipo][cid] : null;
+      const prev = H[ymAdd(ym,-1)] && H[ymAdd(ym,-1)][tipo] ? H[ymAdd(ym,-1)][tipo][cid] : null;
+      const sel = BH_CELDA===tipo+"|"+cid+"|"+ym ? " sel" : "", cur = ym===hoyYm ? " cur" : "";
+      if(!o) return `<td><button class="pgc bhc vacio${sel}${cur}" data-bhc="${tipo}|${cid}|${ym}" title="Sin dato">—</button></td>`;
+      const txt = o.usd!==undefined ? "$"+numCorto(o.usd) : numCorto(o.saldo);
+      const tit = (nombre[cid]||o.nom)+" · "+mesNom(ym)+": "+(o.usd!==undefined ? fmtUSD(o.usd)+" = " : "")+fmt(o.saldo);
+      return `<td><button class="pgc bhc${sel}${cur}" data-bhc="${tipo}|${cid}|${ym}" title="${esc(tit)}"><b>${txt}</b>${prev ? flecha(Number(o.saldo)-Number(prev.saldo)) : "<small>&nbsp;</small>"}</button></td>`;
+    }).join("");
+    return `<tr><td class="pgn">${esDeuda?"💳":icoCuenta(nombre[cid])} ${esc(nombre[cid]||"")}${esUsd[cid]?"<small>en dólares</small>":""}</td>${celdas}</tr>`;
+  }).join("");
+
+  /* totales y cambio mes a mes */
+  const tots = cols.map(ym=>bhTot(H[ym], tipo));
+  const cambios = cols.map((ym,i)=>{ const pt = bhTot(H[ymAdd(ym,-1)], tipo); return (tots[i]!==null && pt!==null) ? tots[i]-pt : null; });
+  const filaCambio = cambios.map(c=>{
+    if(c===null) return "<td>—</td>";
+    if(Math.abs(c)<0.5) return "<td>sin cambio</td>";
+    const bueno = esDeuda ? c<0 : c>0;
+    return `<td class="${bueno?"baja":"sube"}">${c<0?"−":"+"}${numCorto(Math.abs(c))}</td>`;
+  }).join("");
+
+  /* resumen del año */
+  const validos = cols.map((ym,i)=>({ym, t:tots[i]})).filter(x=>x.t!==null);
+  let resumen = "";
+  if(validos.length){
+    const a = validos[0], b = validos[validos.length-1], dif = b.t - a.t, n = validos.length-1;
+    if(esDeuda){
+      const pagadoMeses = cambios.filter(c=>c!==null && c<0).reduce((t,c)=>t-c,0);
+      resumen = n>0
+        ? `Tu deuda en tarjetas pasó de <b>${fmt(a.t)}</b> (${mesNom(a.ym)}) a <b>${fmt(b.t)}</b> (${mesNom(b.ym)}).<br>
+           ${dif<0 ? `Bajó <b class="pos">${fmt(-dif)}</b> · en promedio <b class="pos">${fmt(-dif/n)}</b> por mes.`
+                   : dif>0 ? `Subió <b class="neg">${fmt(dif)}</b>.` : "Se mantuvo igual."}
+           ${pagadoMeses>0 && Math.abs(pagadoMeses+dif)>0.5 ? ` Sumando solo los meses que bajó: <b>${fmt(pagadoMeses)}</b>.` : ""}`
+        : `Este es el primer mes guardado: deuda de <b>${fmt(a.t)}</b>. El próximo mes verás cuánto bajó.`;
+    } else {
+      resumen = n>0
+        ? `Tus cuentas pasaron de <b>${fmt(a.t)}</b> (${mesNom(a.ym)}) a <b>${fmt(b.t)}</b> (${mesNom(b.ym)}): ${dif>=0?`subieron <b class="pos">${fmt(dif)}</b>`:`bajaron <b class="neg">${fmt(-dif)}</b>`}.`
+        : `Este es el primer mes guardado: <b>${fmt(a.t)}</b> en cuentas.`;
+    }
+  }
+  $("#bhResumen").innerHTML = `<div class="bhbox">${resumen}</div>`;
+
+  const selP = BH_CELDA ? BH_CELDA.split("|") : null;
+  $("#bhTabla").innerHTML = `
+    <div class="pgtblwrap"><table class="pgtbl">
+      <thead><tr><th style="text-align:left">${esDeuda?"Tarjeta":"Cuenta"}</th>${cols.map(ym=>`<th class="${ym===hoyYm?"cur":""}">${MESES[Number(ym.slice(5))-1].slice(0,3)}</th>`).join("")}</tr></thead>
+      <tbody>${filas || `<tr><td colspan="${cols.length+1}" class="empty">Sin ${esDeuda?"tarjetas":"cuentas"} guardadas.</td></tr>`}</tbody>
+      <tfoot>
+        <tr class="fila"><td style="text-align:left">Total</td>${tots.map(t=>`<td>${t===null?"—":numCorto(t)}</td>`).join("")}</tr>
+        <tr class="fila"><td style="text-align:left">${esDeuda?"Bajó (pagado)":"Cambio"}</td>${filaCambio}</tr>
+      </tfoot>
+    </table></div>
+    <div class="note" style="margin-top:6px">${esDeuda
+      ? "▼ verde = la deuda bajó (lo que pagaste) · ▲ rojo = subió (compras o intereses). "
+      : "▲ verde = subió · ▼ rojo = bajó. "}
+      El mes actual se guarda solo con los saldos de arriba. Toca cualquier mes para corregirlo.</div>
+    <div class="row" style="margin-top:10px">${btnAnterior}</div>
+    ${selP ? bhEditorHTML(selP[0], selP[1], selP[2]) : ""}`;
+
+  $$("#bhTabla [data-bhc]").forEach(b=>b.addEventListener("click",()=>{
+    BH_CELDA = BH_CELDA===b.dataset.bhc ? "" : b.dataset.bhc; renderBalHist();
+    const i = $("#bhCard .bhe-val"); if(i){ i.focus(); i.select(); }
+  }));
+  bhBindPrev();
+  bhBindEditor();
+}
+
+function bhItem(tipo, cid){ return (tipo==="deudas" ? S.deudas : S.cuentas).find(x=>x.id===cid) || null; }
+function bhEditorHTML(tipo, cid, ym){
+  const H = balS(), o = H[ym] && H[ym][tipo] ? H[ym][tipo][cid] : null, vivo = bhItem(tipo,cid);
+  const usd = o ? o.usd!==undefined : !!(vivo && vivo.moneda==="USD");
+  let nom = (vivo && vivo.nom) || (o && o.nom) || "";
+  if(!nom) Object.values(H).forEach(f=>{ if(f[tipo] && f[tipo][cid]) nom = f[tipo][cid].nom; });
+  const hoyYm = hoyISO().slice(0,7);
+  const val = o ? (usd ? o.usd : o.saldo) : "";
+  return `
+  <div class="pgpay" data-bhe="${tipo}|${cid}|${ym}" style="margin-top:12px">
+    <div class="pgedt">${tipo==="deudas"?"💳":icoCuenta(nom)} <b>${esc(nom)}</b> · <span style="text-transform:capitalize">${mesNom(ym)}</span>
+      ${ym===hoyYm ? '<span class="badge ok">mes actual</span>' : ""}</div>
+    <div class="formgrid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
+      <div><label>${tipo==="deudas"?"Saldo que debías":"Saldo que tenías"} (${usd?"US$":"L"})</label>
+        <input class="bhe-val" type="text" inputmode="decimal" value="${val}" placeholder="0.00"></div>
+    </div>
+    <div class="row" style="gap:6px;margin-top:10px">
+      <button class="btn sm bhe-ok">Guardar</button>
+      ${o && ym!==hoyYm ? '<button class="btn danger sm bhe-del">Quitar este dato</button>' : ""}
+      <button class="btn ghost sm bhe-x">Cerrar</button>
+      ${ym!==hoyYm && H[ym] ? `<button class="lnk mut bhe-mes" style="margin-left:auto">borrar todo ${mesNom(ym)}</button>` : ""}
+    </div>
+    ${ym===hoyYm ? '<div class="note" style="margin-top:6px">Al cambiar el mes actual también se cambia el saldo de arriba.</div>' : ""}
+  </div>`;
+}
+function bhBindEditor(){
+  const box = $("#bhCard .pgpay[data-bhe]"); if(!box) return;
+  const [tipo, cid, ym] = box.dataset.bhe.split("|"), H = balS(), hoyYm = hoyISO().slice(0,7);
+  const ok = ()=>{
+    const v = rb(parseL(box.querySelector(".bhe-val").value));
+    const vivo = bhItem(tipo, cid);
+    if(ym===hoyYm && vivo){
+      if(tipo==="deudas" && vivo.moneda==="USD"){ vivo.usd = v; recalcUSD(); } else vivo.saldo = v;
+    } else {
+      H[ym] = H[ym] || {tasa:tasaUSD(), cuentas:{}, deudas:{}};
+      H[ym][tipo] = H[ym][tipo] || {};
+      const o = H[ym][tipo][cid] || {nom:(vivo && vivo.nom) || ""};
+      if(!o.nom) Object.values(H).forEach(f=>{ if(f[tipo] && f[tipo][cid]) o.nom = f[tipo][cid].nom; });
+      const usd = o.usd!==undefined || (!H[ym][tipo][cid] && vivo && vivo.moneda==="USD");
+      if(usd){ o.usd = v; o.saldo = rb(v * (Number(H[ym].tasa)||tasaUSD())); } else o.saldo = v;
+      H[ym][tipo][cid] = o;
+    }
+    BH_CELDA = ""; save(); renderAll(); toast("Guardado: "+mesNom(ym));
+  };
+  box.querySelector(".bhe-ok").addEventListener("click", ok);
+  box.querySelector(".bhe-val").addEventListener("keydown", e=>{ if(e.key==="Enter") ok(); if(e.key==="Escape"){ BH_CELDA=""; renderBalHist(); } });
+  box.querySelector(".bhe-x").addEventListener("click", ()=>{ BH_CELDA = ""; renderBalHist(); });
+  const del = box.querySelector(".bhe-del");
+  if(del) del.addEventListener("click", ()=>{
+    if(!confirm("¿Quitar este dato de "+mesNom(ym)+"?")) return;
+    delete H[ym][tipo][cid]; BH_CELDA = ""; save(); renderBalHist(); toast("Dato quitado");
+  });
+  const delMesB = box.querySelector(".bhe-mes");
+  if(delMesB) delMesB.addEventListener("click", ()=>{
+    if(!confirm("¿Borrar todos los datos guardados de "+mesNom(ym)+" (tarjetas y cuentas)?")) return;
+    delete H[ym]; BH_CELDA = ""; save(); renderBalHist(); toast(mesNom(ym)+" borrado del historial");
+  });
+}
+function bhBindPrev(){
+  const b = $("#bhPrev"); if(!b) return;
+  b.addEventListener("click", ()=>{
+    const H = balS(), primero = Object.keys(H).sort()[0]; if(!primero) return;
+    const nuevo = ymAdd(primero, -1);
+    H[nuevo] = JSON.parse(JSON.stringify(H[primero]));
+    BH_ANIO = Number(nuevo.slice(0,4)); BH_CELDA = "";
+    save(); renderBalHist();
+    toast("Agregué "+mesNom(nuevo)+" con los mismos saldos de "+mesNom(primero)+". Toca cada uno para cambiarlo.");
+  });
+}
+$$("#bhSeg [data-bhv]").forEach(b=>b.addEventListener("click",()=>{ BH_VISTA = b.dataset.bhv; BH_CELDA = ""; renderBalHist(); }));
+$$("#bhCard [data-bhnav]").forEach(b=>b.addEventListener("click",()=>{
+  if(!BH_ANIO) BH_ANIO = Number(hoyISO().slice(0,4));
+  BH_ANIO += Number(b.dataset.bhnav); BH_CELDA = ""; renderBalHist(); }));
 
 /* ================= PAGOS DEL MES (servicios públicos y deudas mensuales) ================= */
 let PAGO_ABIERTO = "", PAGO_EDIT = "";
