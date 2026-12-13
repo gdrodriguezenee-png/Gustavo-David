@@ -554,7 +554,10 @@
         <div><label>A quién</label><input id="mzdPers" placeholder="Ej. Lester"></div>
         <div><label>Por qué</label><input id="mzdConc" placeholder="Ej. Préstamo"></div>
         <div><label>Monto (L)</label><input id="mzdMonto" type="text" inputmode="decimal" placeholder="0.00"></div>
-        <div><button class="btn" id="mzdAdd" style="width:100%">Agregar</button></div>
+        <div class="row" style="gap:8px;flex-wrap:nowrap">
+          <button class="btn" id="mzdAdd" style="flex:1">Agregar</button>
+          <button class="btn danger" id="mzdRes" style="flex:1" title="Resta este monto de lo ya pagado (devolución, descuento o corrección)">Restar</button>
+        </div>
       </div>
       <label class="chk" style="margin-bottom:14px">
         <input type="checkbox" id="mzdCap"> Ese dinero entró a mi capital (súmalo arriba)
@@ -1511,8 +1514,10 @@ const mzAct = () => mzS().cosechas.find(c=>c.id===mzS().activa) || null;
 
 /* ---- abonos de deudas ---- */
 const mzSumAb   = d => r2((Array.isArray(d.abonos)?d.abonos:[]).reduce((a,x)=>a+Number(x.monto||0),0));
-const mzAbonado = d => d.pagada ? r2(Number(d.monto||0)) : Math.min(r2(Number(d.monto||0)), mzSumAb(d));
-const mzResta   = d => r2(Number(d.monto||0) - mzAbonado(d));
+/* una "resta" es un valor que se descuenta de lo ya pagado (cuenta en negativo) */
+const mzAbonado = d => d.resta ? -r2(Number(d.monto||0))
+  : d.pagada ? r2(Number(d.monto||0)) : Math.min(r2(Number(d.monto||0)), mzSumAb(d));
+const mzResta   = d => d.resta ? 0 : r2(Number(d.monto||0) - mzAbonado(d));
 let mzAbonoAbierto = "";   /* id de la deuda que tiene abierto el cuadro para restar */
 
 function mzTot(cid){
@@ -1557,7 +1562,7 @@ function renderMaiz(){
   if($("#mzFchEd") !==act) $("#mzFchEd").value  = C ? (C.fecha||"") : "";
   if($("#mzAreaEd")!==act) $("#mzAreaEd").value = C && Number(C.area)    ? C.area : "";
   if($("#mzCapEd") !==act) $("#mzCapEd").value  = C && Number(C.capital) ? fmt(C.capital).replace(/^L/,"") : "";
-  ["#mzNomEd","#mzFchEd","#mzAreaEd","#mzCapEd","#mzDelCos","#mzgAdd","#mzdAdd","#mzvAdd","#mzCsv"]
+  ["#mzNomEd","#mzFchEd","#mzAreaEd","#mzCapEd","#mzDelCos","#mzgAdd","#mzdAdd","#mzdRes","#mzvAdd","#mzCsv"]
     .forEach(s=>{ $(s).disabled = !C; });
 
   fillSel($("#mzgCat"), M.cats);
@@ -1640,6 +1645,17 @@ function renderMaiz(){
   const ocultas = T.ds.filter(d=>d.oculta);
   const totOcultas = r2(ocultas.reduce((a,d)=>a+mzAbonado(d),0));
   $("#mzDeudas").innerHTML = (ds.length || ocultas.length) ? ds.map(d=>{
+    if(d.resta) return `
+    <div class="mzd">
+      <div>
+        <div class="q">${esc(d.persona||"Valor restado")} <span class="badge cob">Resta</span></div>
+        <div class="c">${d.fecha?"📅 "+fechaCorta(d.fecha)+" · ":""}${esc(d.concepto||"Sin detalle")}</div>
+      </div>
+      <div>
+        <div class="m" style="color:var(--ok)">− ${fmt(d.monto)}</div>
+        <div class="acts"><button class="iconbtn" data-mzddel="${d.id}" title="Borrar esta resta">✕</button></div>
+      </div>
+    </div>`;
     const ab = mzAbonado(d), resta = mzResta(d);
     const abs = (Array.isArray(d.abonos)?d.abonos:[]).slice().sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
     const parcial = !d.pagada && ab>0;
@@ -1744,6 +1760,12 @@ function renderMaiz(){
   }));
   $$("#mzDeudas [data-mzddel]").forEach(b=>b.addEventListener("click",()=>{
     const d = mzS().deudas.find(x=>x.id===b.dataset.mzddel); if(!d) return;
+    if(d.resta){
+      if(!confirm("¿Borrar esta resta? Ese monto vuelve a sumarse a lo pagado.")) return;
+      mzS().deudas = mzS().deudas.filter(x=>x.id!==d.id);
+      save(); renderMaiz(); toast("Resta borrada");
+      return;
+    }
     if(d.pagada){
       /* ya pagada: solo se quita de la vista, el monto sigue en "En qué se va el dinero" */
       if(!confirm("¿Quitar esta deuda pagada de la lista?\nEl monto seguirá contando en los gastos de la cosecha.")) return;
@@ -1934,6 +1956,20 @@ $("#mzdAdd").addEventListener("click",()=>{
 });
 $("#mzdMonto").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#mzdAdd").click(); });
 
+/* Restar: descuenta cualquier valor de lo ya pagado (y de "En qué se va el dinero") */
+$("#mzdRes").addEventListener("click",()=>{
+  const C = mzAct(); if(!C){ toast("Primero crea una cosecha"); return; }
+  const monto = Math.max(0, r2(parseL($("#mzdMonto").value)));
+  if(!(monto>0)){ toast("Escribe el monto que quieres restar"); $("#mzdMonto").focus(); return; }
+  const T = mzTot(C.id);
+  if(monto > T.dPag){ toast("Solo puedes restar hasta "+fmt(T.dPag)+" (lo ya pagado)"); $("#mzdMonto").focus(); return; }
+  mzS().deudas.push({id:id(), cos:C.id, fecha:$("#mzdFch").value || hoyISO(),
+    persona:$("#mzdPers").value.trim(), concepto:$("#mzdConc").value.trim(), monto, resta:true, pagada:false});
+  save(); renderMaiz();
+  toast("Restaste "+fmt(monto)+" de lo pagado");
+  $("#mzdPers").value=""; $("#mzdConc").value=""; $("#mzdFch").value=hoyISO(); $("#mzdMonto").value=""; $("#mzdCap").checked=false;
+});
+
 function mzPrevVenta(){
   const qq = Number($("#mzvQq").value)||0, pre = parseL($("#mzvPre").value);
   $("#mzvPrev").innerHTML = (qq>0 && pre>0)
@@ -1974,7 +2010,7 @@ $("#mzCsv").addEventListener("click",()=>{
   ].concat(T.gs.slice().sort((a,b)=>a.fecha<b.fecha?-1:1)
       .map(g=>[g.fecha,g.cat,g.desc,g.pagado?"Pagado":"Fiado",g.quien||"",Number(g.monto||0)]))
    .concat([[], ["DEUDAS"], ["Fecha","Persona","Concepto","Estado","Fecha de pago","Monto","Abonado","Resta"]])
-   .concat(T.ds.map(d=>[d.fecha||"",d.persona,d.concepto,d.pagada?"Pagada":(mzAbonado(d)>0?"Abonada":"Pendiente"),d.fechaPago||"",Number(d.monto||0),mzAbonado(d),mzResta(d)]))
+   .concat(T.ds.map(d=>[d.fecha||"",d.persona,d.concepto,d.resta?"Resta":d.pagada?"Pagada":(mzAbonado(d)>0?"Abonada":"Pendiente"),d.fechaPago||"",Number(d.monto||0),mzAbonado(d),mzResta(d)]))
    .concat([[], ["VENTAS"], ["Fecha","Comprador","Quintales","Precio","Total"]])
    .concat(T.vs.slice().sort((a,b)=>a.fecha<b.fecha?-1:1)
       .map(v=>[v.fecha,v.comprador,Number(v.qq||0),Number(v.precio||0),Number(v.monto||0)]));
