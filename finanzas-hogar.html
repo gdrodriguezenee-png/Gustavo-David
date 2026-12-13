@@ -183,6 +183,11 @@
   .catline .t small{display:block;color:var(--muted);font-size:11.5px;margin-top:1px}
   .catline .m{font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
   .catline.tot{border-bottom:none;font-weight:700}
+  .tasabox{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;background:var(--soft2);
+    border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:14px;font-size:13px}
+  .tasabox input{padding:6px 8px;text-align:right;font-weight:650}
+  .monsel{width:auto;padding:4px 6px;font-size:11.5px;border-radius:7px;margin-top:6px}
+  .conv{font-size:11px;color:var(--muted);margin-top:4px;text-align:right;white-space:nowrap}
   .chk{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink);font-weight:600}
   .chk input{width:auto;margin:0}
   @media(max-width:600px){ .kpi .value{font-size:22px} header h1{font-size:17px} main{padding:16px 10px 60px} }
@@ -359,9 +364,16 @@
 
     <div class="card">
       <h2>Tarjetas de crédito <span class="hint">saldo que debes</span></h2>
+      <div class="tasabox">
+        <span>💱 Tipo de cambio: <b>1 US$ =</b></span>
+        <span class="row" style="gap:4px;flex-wrap:nowrap">L<input id="tasaUSD" type="text" inputmode="decimal" style="width:90px"></span>
+        <span class="note" id="tasaNota" style="flex-basis:100%"></span>
+      </div>
       <div class="formgrid" style="margin-bottom:14px">
         <div><label>Tarjeta</label><input id="dNom" placeholder="Ej. Ficohsa Visa"></div>
-        <div><label>Saldo (L)</label><input type="number" id="dSal" step="0.01"></div>
+        <div><label>Moneda</label><select id="dMon"><option value="L">Lempiras (L)</option><option value="USD">Dólares (US$)</option></select></div>
+        <div><label id="dSalLbl">Saldo (L)</label><input type="text" inputmode="decimal" id="dSal" placeholder="0.00">
+          <div class="note" id="dConv" style="margin-top:4px;min-height:16px"></div></div>
         <div><button class="btn" id="dAdd" style="width:100%">Agregar</button></div>
       </div>
       <table id="tblDeu">
@@ -850,6 +862,12 @@ const delMes = ym => S.movimientos.filter(m=>m.fecha.slice(0,7)===ym);
 const suma = (arr,t) => arr.filter(m=>m.tipo===t).reduce((a,b)=>a+Number(b.monto||0),0);
 const totalActivos = () => S.cuentas.reduce((a,b)=>a+Number(b.saldo||0),0);
 const totalDeudas  = () => S.deudas.reduce((a,b)=>a+Number(b.saldo||0),0);
+/* tarjetas en dólares: se guarda el monto en US$ (x.usd) y x.saldo siempre queda en lempiras */
+const fmtUSD = n => { const v=Number(n)||0; return (v<0?"-US$":"US$") + num(Math.abs(v)); };
+const tasaUSD = () => { const t=Number(S.tasaUSD); return t>0 ? t : 26.50; };
+function recalcUSD(){
+  S.deudas.forEach(x=>{ if(x.moneda==="USD") x.saldo = Math.round(Number(x.usd||0)*tasaUSD()*100)/100; });
+}
 
 /* ---------- render resumen ---------- */
 function renderResumen(){
@@ -1071,14 +1089,24 @@ function renderPatri(){
     </tr>`).join("")
     : '<tr><td colspan="3" class="empty">Sin cuentas registradas.</td></tr>';
 
-  $("#tblDeu").querySelector("tbody").innerHTML = S.deudas.length ? S.deudas.map(x=>`
+  if(document.activeElement!==$("#tasaUSD")) $("#tasaUSD").value = num(tasaUSD());
+  const nUsd = S.deudas.filter(x=>x.moneda==="USD");
+  $("#tasaNota").textContent = nUsd.length
+    ? nUsd.length+" tarjeta(s) en dólares: "+fmtUSD(nUsd.reduce((a,x)=>a+Number(x.usd||0),0))+" = "+fmt(nUsd.reduce((a,x)=>a+Number(x.saldo||0),0))+". Si cambias el tipo de cambio se recalculan solas."
+    : "Para las tarjetas en dólares. Actualízalo cuando cambie.";
+  $("#tblDeu").querySelector("tbody").innerHTML = S.deudas.length ? S.deudas.map(x=>{
+    const usd = x.moneda==="USD";
+    return `
     <tr>
       <td style="min-width:130px"><input class="cellinput" data-deun="${x.id}" value="${esc(x.nom)}">
         ${peso(x.saldo,d,"var(--bad)")}</td>
-      <td class="num" style="width:135px"><input class="cellinput money" type="text" inputmode="decimal"
-        data-deu="${x.id}" value="${fmt(x.saldo)}"></td>
+      <td class="num" style="width:150px"><input class="cellinput money" type="text" inputmode="decimal"
+        data-deu="${x.id}" value="${usd?fmtUSD(x.usd):fmt(x.saldo)}">
+        ${usd?`<div class="conv">= <b style="color:var(--ink)">${fmt(x.saldo)}</b> · a L${num(tasaUSD())}</div>`:""}
+        <select class="monsel" data-deumon="${x.id}" title="Moneda de esta tarjeta">
+          <option value="L" ${usd?"":"selected"}>L</option><option value="USD" ${usd?"selected":""}>US$</option></select></td>
       <td style="text-align:right;vertical-align:top"><button class="iconbtn" data-deld="${x.id}">✕</button></td>
-    </tr>`).join("")
+    </tr>`;}).join("")
     : '<tr><td colspan="3" class="empty">Sin tarjetas registradas.</td></tr>';
 
   $("#deuNota").innerHTML = S.deudas.length
@@ -1095,7 +1123,32 @@ function renderPatri(){
   $$("[data-act]").forEach(i=>{
     const c=S.cuentas.find(x=>x.id===i.dataset.act); if(c) bindMoney(i,c); });
   $$("[data-deu]").forEach(i=>{
-    const c=S.deudas.find(x=>x.id===i.dataset.deu); if(c) bindMoney(i,c); });
+    const c=S.deudas.find(x=>x.id===i.dataset.deu); if(!c) return;
+    if(c.moneda!=="USD"){ bindMoney(i,c); return; }
+    /* tarjeta en dólares: se edita en US$ y se convierte a lempiras */
+    i.addEventListener("focus",()=>{ i.value = Number(c.usd||0)===0 ? "" : String(c.usd); setTimeout(()=>i.select(),0); });
+    i.addEventListener("change",()=>{ c.usd = parseL(i.value); recalcUSD(); save(); renderAll(); });
+    i.addEventListener("blur",()=>{ i.value = fmtUSD(c.usd); });
+  });
+  /* cambiar la moneda de una tarjeta */
+  $$("[data-deumon]").forEach(sel=>sel.addEventListener("change",()=>{
+    const c=S.deudas.find(x=>x.id===sel.dataset.deumon); if(!c) return;
+    const t = tasaUSD();
+    if(sel.value==="USD"){
+      const v = Number(c.saldo||0);
+      if(v===0) c.usd = 0;
+      else if(confirm("Los "+num(v)+" que tiene anotados esta tarjeta, ¿son DÓLARES?\n\nAceptar = sí, son dólares (se convierten a lempiras a L"+num(t)+").\nCancelar = son lempiras (se pasan a dólares)."))
+        c.usd = v;
+      else c.usd = Math.round(v/t*100)/100;
+      c.moneda = "USD";
+      recalcUSD();
+      toast("Tarjeta en dólares: "+fmtUSD(c.usd)+" = "+fmt(c.saldo));
+    } else {
+      c.moneda = "L"; delete c.usd;
+      toast("Tarjeta en lempiras: "+fmt(c.saldo));
+    }
+    save(); renderAll();
+  }));
   $$("[data-actn]").forEach(i=>i.addEventListener("change",()=>{
     const c=S.cuentas.find(x=>x.id===i.dataset.actn); if(c){ c.nom=i.value.trim()||c.nom; save(); renderAll(); }}));
   $$("[data-deun]").forEach(i=>i.addEventListener("change",()=>{
@@ -2132,10 +2185,35 @@ $("#aAdd").addEventListener("click",()=>{
 });
 $("#dAdd").addEventListener("click",()=>{
   const n=$("#dNom").value.trim(); if(!n){ toast("Escribe el nombre de la tarjeta"); return; }
-  S.deudas.push({id:id(),nom:n,saldo:Number($("#dSal").value)||0});
-  save(); renderAll(); toast("Tarjeta agregada");
-  $("#dNom").value=""; $("#dSal").value="";
+  const v = parseL($("#dSal").value);
+  if($("#dMon").value==="USD"){
+    const t = {id:id(),nom:n,moneda:"USD",usd:v,saldo:0};
+    S.deudas.push(t); recalcUSD();
+    save(); renderAll(); toast("Tarjeta agregada: "+fmtUSD(v)+" = "+fmt(t.saldo));
+  } else {
+    S.deudas.push({id:id(),nom:n,saldo:v});
+    save(); renderAll(); toast("Tarjeta agregada");
+  }
+  $("#dNom").value=""; $("#dSal").value=""; dConvar();
 });
+/* vista previa de la conversión en el formulario */
+function dConvar(){
+  const usd = $("#dMon").value==="USD", v = parseL($("#dSal").value);
+  $("#dSalLbl").textContent = usd ? "Saldo (US$)" : "Saldo (L)";
+  $("#dConv").innerHTML = usd && v ? "= <b>"+fmt(Math.round(v*tasaUSD()*100)/100)+"</b> a L"+num(tasaUSD())+" por dólar" : "";
+}
+$("#dMon").addEventListener("change",dConvar);
+$("#dSal").addEventListener("input",dConvar);
+/* tipo de cambio: al cambiarlo se recalculan todas las tarjetas en dólares */
+$("#tasaUSD").addEventListener("focus",e=>{ e.target.value = String(tasaUSD()); setTimeout(()=>e.target.select(),0); });
+$("#tasaUSD").addEventListener("change",e=>{
+  const t = parseL(e.target.value);
+  if(!(t>0)){ toast("El tipo de cambio debe ser mayor a 0"); e.target.value = num(tasaUSD()); return; }
+  S.tasaUSD = Math.round(t*10000)/10000; recalcUSD(); save(); renderAll(); dConvar();
+  toast("Tipo de cambio: 1 US$ = L"+num(S.tasaUSD));
+});
+$("#tasaUSD").addEventListener("blur",e=>{ e.target.value = num(tasaUSD()); });
+$("#tasaUSD").addEventListener("keydown",e=>{ if(e.key==="Enter") e.target.blur(); });
 $("#dSal").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#dAdd").click(); });
 $("#aSal").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#aAdd").click(); });
 /* ---------- financiamientos ---------- */
