@@ -106,6 +106,14 @@
   .dom small,.sab small{color:var(--accent)!important}
   table.tgrid td.cero-cell{cursor:pointer;background:rgba(239,68,68,.14);color:#ffb4ab;font-size:14px;line-height:1.1}
   table.tgrid td.cero-cell small{display:block;color:var(--muted);font-weight:400;font-size:9px;max-width:66px;margin:2px auto 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  table.tgrid td,table.tgrid input{touch-action:manipulation}
+  table.tgrid td.tcell{cursor:pointer;user-select:none;-webkit-user-select:none}
+  table.tgrid td.pend-cell{cursor:pointer;background:rgba(245,179,1,.16);color:var(--accent);font-size:11px;font-weight:800;line-height:1.15}
+  table.tgrid td.pend-cell small{display:block;color:var(--txt);font-weight:600;font-size:10px;margin-top:2px}
+  .alert-banner.pend{border-color:#f97316;background:rgba(249,115,22,.12)}
+  .alert-banner.pend li{cursor:pointer}
+  .alert-banner.pend li:hover{text-decoration:underline}
+  .pend-box{background:rgba(245,179,1,.10);border:1px solid var(--accent);border-radius:10px;padding:10px;margin-bottom:10px}
   .nota-card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
   .nota-txt{font-size:14px;white-space:pre-wrap;word-break:break-word}
   .nota-bottom{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
@@ -146,7 +154,7 @@
   .alert-banner li.venc b{color:#fff}
   .tag-venc{background:var(--red);color:#fff;font-size:10px;font-weight:800;padding:1px 7px;border-radius:20px;letter-spacing:.5px}
 
-  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;place-items:center;z-index:50;padding:20px}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;place-items:center;z-index:50;padding:20px;overflow-y:auto}
   .overlay.show{display:grid}
   .overlay img{max-width:95vw;max-height:92vh;border-radius:10px}
   @media(max-width:820px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.head-actions{width:100%}}
@@ -170,6 +178,7 @@
     </div>
   </header>
 
+  <div class="alert-banner pend" id="pend-alert"></div>
   <div class="alert-banner" id="oil-alert"></div>
 
   <div class="tabs">
@@ -207,7 +216,7 @@
       <div class="tgrid-wrap">
         <table class="tgrid" id="tgrid"></table>
       </div>
-      <p class="mini">Escribe lo cobrado cada día (varía según el día). Deja en blanco un día sin trabajo. <b>Llenar Lun–Sáb</b> pone la tarifa base en los días vacíos de lunes a sábado (el domingo queda libre).</p>
+      <p class="mini">Escribe lo cobrado cada día (varía según el día). <b>Toca dos veces una casilla</b> para dejar la tarifa <b>⏳ pendiente de pago</b> o anotar por qué no trabajó. <b>Llenar Lun–Sáb</b> pone la tarifa base en los días vacíos de lunes a sábado (el domingo queda libre).</p>
     </div>
   </section>
 
@@ -401,8 +410,24 @@
 <!-- Modal motivo del día en cero -->
 <div class="overlay" id="motivo-overlay">
   <div class="card" style="max-width:400px;width:100%" onclick="event.stopPropagation()">
-    <h2>🚫 Día en cero</h2>
-    <p class="mini" style="margin-top:0">Anota por qué este día quedó en cero — <b id="motivo-info"></b></p>
+    <h2 id="motivo-title">📅 Día sin cobro</h2>
+    <p class="mini" style="margin-top:0">¿Qué pasó este día? — <b id="motivo-info"></b></p>
+    <div class="pend-box" id="pend-pay" style="display:none">
+      <div style="font-weight:800;color:var(--accent);margin-bottom:6px">⏳ Tarifa pendiente de pago</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="number" id="pend-paid" min="0" step="1" style="flex:1">
+        <button class="btn primary" onclick="pagarPendiente()">✅ Ya pagó</button>
+      </div>
+      <p class="mini" style="margin:6px 0 0">Escribe lo que pagó y toca <b>Ya pagó</b>.</p>
+    </div>
+    <div class="pend-box" id="pend-new">
+      <div style="font-weight:800;color:var(--accent);margin-bottom:6px">⏳ ¿Trabajó pero no pagó?</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="number" id="pend-debe" min="0" step="1" placeholder="Monto que debe" style="flex:1">
+        <button class="btn primary" onclick="dejarPendiente()">Dejar pendiente</button>
+      </div>
+    </div>
+    <p class="mini" style="margin:0 0 6px">…o si no trabajó, elige el motivo:</p>
     <div class="mq-wrap">
       <button type="button" class="btn ghost sm" onclick="quickMotivo('Descompuesto')">Descompuesto</button>
       <button type="button" class="btn ghost sm" onclick="quickMotivo('En mantenimiento')">Mantenimiento</button>
@@ -500,8 +525,8 @@ function setTarifaRaw(veh,date,val,motivo){
   val=Math.round((parseFloat(val)||0)*100)/100;
   motivo=(motivo||'').trim();
   const ex=findTarifa(veh,date);
-  if(val>0){ if(ex){ ex.amount=val; ex.motivo=''; } else state.txs.push({id:uid(),type:'ingreso',amount:val,date,cat:'Tarifas',veh,drv:'',note:'',parts:[],odo:null,shop:'',hasPhoto:false,motivo:''}); }
-  else if(motivo){ if(ex){ ex.amount=0; ex.motivo=motivo; } else state.txs.push({id:uid(),type:'ingreso',amount:0,date,cat:'Tarifas',veh,drv:'',note:'',parts:[],odo:null,shop:'',hasPhoto:false,motivo}); }
+  if(val>0){ if(ex){ ex.amount=val; ex.motivo=''; delete ex.pendiente; delete ex.debe; } else state.txs.push({id:uid(),type:'ingreso',amount:val,date,cat:'Tarifas',veh,drv:'',note:'',parts:[],odo:null,shop:'',hasPhoto:false,motivo:''}); }
+  else if(motivo){ if(ex){ ex.amount=0; ex.motivo=motivo; delete ex.pendiente; delete ex.debe; } else state.txs.push({id:uid(),type:'ingreso',amount:0,date,cat:'Tarifas',veh,drv:'',note:'',parts:[],odo:null,shop:'',hasPhoto:false,motivo}); }
   else if(ex){ state.txs=state.txs.filter(t=>t!==ex); }
 }
 function setTarifa(veh,date,val){ setTarifaRaw(veh,date,val); save(); renderTarifas(); }
@@ -514,7 +539,14 @@ let motivoVeh=null, motivoDate=null;
 function openMotivo(veh,date){
   motivoVeh=veh; motivoDate=date;
   const ex=findTarifa(veh,date);
-  document.getElementById('motivo-text').value = (ex && ex.amount===0 && ex.motivo)?ex.motivo:'';
+  const isPend = !!(ex && ex.amount===0 && ex.pendiente);
+  document.getElementById('motivo-text').value = (ex && ex.amount===0 && ex.motivo && !isPend)?ex.motivo:'';
+  document.getElementById('pend-pay').style.display = isPend?'block':'none';
+  document.getElementById('motivo-title').textContent = isPend?'⏳ Tarifa pendiente':'📅 Día sin cobro';
+  document.getElementById('pend-new').style.display = isPend?'none':'block';
+  const base = parseFloat(document.getElementById('def-tarifa').value)||0;
+  document.getElementById('pend-paid').value = isPend ? (ex.debe||base||'') : '';
+  document.getElementById('pend-debe').value = base||'';
   document.getElementById('motivo-info').textContent = esc(veh)+' · '+fmtDate(date);
   document.getElementById('motivo-overlay').classList.add('show');
 }
@@ -526,6 +558,51 @@ function saveMotivo(){
 function quitarDia(){
   setTarifaRaw(motivoVeh, motivoDate, 0, '');
   save(); document.getElementById('motivo-overlay').classList.remove('show'); renderTarifas();
+}
+/* --- Doble toque en una casilla de tarifa: abre la ventana (pendiente / motivo) --- */
+let _lastTap={key:null,t:0};
+function initDoubleTap(){
+  const g=document.getElementById('tgrid'); if(!g||g._dt) return; g._dt=true;
+  g.addEventListener('pointerup',e=>{
+    const td=e.target.closest('td.tcell'); if(!td) return;
+    const key=td.dataset.veh+'|'+td.dataset.dt, now=Date.now();
+    if(_lastTap.key===key && now-_lastTap.t<450){
+      _lastTap={key:null,t:0}; e.preventDefault();
+      if(document.activeElement) document.activeElement.blur();
+      setTimeout(()=>openMotivo(td.dataset.veh, td.dataset.dt),60);
+    } else _lastTap={key,t:now};
+  });
+}
+/* --- Tarifa pendiente de pago --- */
+function dejarPendiente(){
+  const debe=Math.round((parseFloat(document.getElementById('pend-debe').value)||0)*100)/100;
+  if(debe<=0){ alert('Escribe el monto que debe.'); return; }
+  setTarifaRaw(motivoVeh, motivoDate, 0, 'Pendiente de pago');
+  const ex=findTarifa(motivoVeh, motivoDate); ex.pendiente=true; ex.debe=debe;
+  save(); document.getElementById('motivo-overlay').classList.remove('show'); renderTarifas();
+}
+function pagarPendiente(){
+  const v=parseFloat(document.getElementById('pend-paid').value)||0;
+  if(v<=0){ alert('Escribe cuánto pagó.'); return; }
+  setTarifaRaw(motivoVeh, motivoDate, v);
+  save(); document.getElementById('motivo-overlay').classList.remove('show'); renderTarifas();
+}
+function pendientes(){
+  return state.txs.filter(t=>t.type==='ingreso'&&t.cat==='Tarifas'&&t.amount===0&&t.pendiente)
+    .sort((a,b)=>a.date.localeCompare(b.date));
+}
+function irPendiente(veh,date){
+  showTab('tar'); state.week=getMonday(new Date(date+'T00:00:00')); renderTarifas(); openMotivo(veh,date);
+}
+function renderPendAlert(){
+  const el=document.getElementById('pend-alert'); if(!el) return;
+  const p=pendientes();
+  if(!p.length){ el.style.display='none'; el.innerHTML=''; return; }
+  const tot=p.reduce((s,t)=>s+(t.debe||0),0);
+  el.style.display='block';
+  el.innerHTML='<div class="ttl">⏳ Tarifas pendientes de pago ('+p.length+') — deben '+money(tot)+'</div><ul>'+
+    p.map(t=>`<li onclick="irPendiente('${esc(t.veh).replace(/'/g,"\\'")}','${t.date}')"><b>${esc(t.veh)}</b> — ${fmtDate(t.date)} · debe <b>${money(t.debe||0)}</b></li>`).join('')+
+    '</ul><div class="mini" style="margin-top:6px">Toca una para registrar el pago.</div>';
 }
 function cancelMotivo(){ document.getElementById('motivo-overlay').classList.remove('show'); renderTarifas(); }
 
@@ -586,10 +663,12 @@ function renderTarifas(){
         const ex=findTarifa(mo,dt);
         const v=(ex&&ex.amount>0)?ex.amount:0; rowTot+=v; colTot[i]+=v;
         const hasMotivo = ex && ex.amount===0 && ex.motivo;
-        if(hasMotivo){
+        if(ex && ex.amount===0 && ex.pendiente){
+          html+=`<td class="pend-cell" title="Tarifa pendiente de pago" onclick="openMotivo('${mE}','${dt}')">⏳ PENDIENTE<small>${money(ex.debe||0)}</small></td>`;
+        } else if(hasMotivo){
           html+=`<td class="cero-cell" title="${esc(ex.motivo)}" onclick="openMotivo('${mE}','${dt}')">🚫<small>${esc(ex.motivo)}</small></td>`;
         } else {
-          html+=`<td><input type="number" min="0" step="1" value="${v?v:''}" placeholder="0" onchange="onTarifaInput('${mE}','${dt}',this.value)"></td>`;
+          html+=`<td class="tcell" data-veh="${esc(mo)}" data-dt="${dt}"><input type="number" inputmode="numeric" min="0" step="1" value="${v?v:''}" placeholder="0" onchange="onTarifaInput('${mE}','${dt}',this.value)"></td>`;
         }
       });
       grand+=rowTot;
@@ -606,6 +685,7 @@ function renderTarifas(){
   document.getElementById('t-avg').textContent=money(grand/7);
   document.getElementById('t-motos').textContent=motos.length;
   document.getElementById('t-days').textContent=daysActive;
+  renderPendAlert(); initDoubleTap();
 }
 
 /* ================= IndexedDB para fotos ================= */
