@@ -108,6 +108,9 @@
   table.tgrid td.cero-cell small{display:block;color:var(--muted);font-weight:400;font-size:9px;max-width:66px;margin:2px auto 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   table.tgrid td,table.tgrid input{touch-action:manipulation}
   table.tgrid td.tcell{cursor:pointer;user-select:none;-webkit-user-select:none}
+  table.tgrid td.tbtn span{display:inline-block;min-width:58px;padding:9px 6px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--txt)}
+  table.tgrid td.tbtn span.vacio{color:var(--muted);font-weight:400}
+  table.tgrid td.tbtn:active span{border-color:var(--accent)}
   table.tgrid td.pend-cell{cursor:pointer;background:rgba(245,179,1,.16);color:var(--accent);font-size:11px;font-weight:800;line-height:1.15}
   table.tgrid td.pend-cell small{display:block;color:var(--txt);font-weight:600;font-size:10px;margin-top:2px}
   .alert-banner.pend{border-color:#f97316;background:rgba(249,115,22,.12)}
@@ -216,7 +219,7 @@
       <div class="tgrid-wrap">
         <table class="tgrid" id="tgrid"></table>
       </div>
-      <p class="mini">Escribe lo cobrado cada día (varía según el día). <b>Toca dos veces una casilla</b> para dejar la tarifa <b>⏳ pendiente de pago</b> o anotar por qué no trabajó. <b>Llenar Lun–Sáb</b> pone la tarifa base en los días vacíos de lunes a sábado (el domingo queda libre).</p>
+      <p class="mini">Escribe lo cobrado cada día (varía según el día). En el <b>celular toca la casilla</b> del día (en la computadora, <b>doble clic</b>) para poner lo cobrado, dejar la tarifa <b>⏳ pendiente de pago</b> o anotar por qué no trabajó. <b>Llenar Lun–Sáb</b> pone la tarifa base en los días vacíos de lunes a sábado (el domingo queda libre).</p>
     </div>
   </section>
 
@@ -351,7 +354,7 @@
     </div>
   </section>
 
-  <footer>🚕 Finanzas Taxi · app local, sin conexión · tus datos y fotos nunca salen de tu equipo</footer>
+  <footer>🚕 Finanzas Taxi · app local, sin conexión · tus datos y fotos nunca salen de tu equipo · v18-dic-b</footer>
 </div>
 
 <div class="overlay" id="overlay" onclick="this.classList.remove('show')"><img id="overlay-img" src="" alt=""></div>
@@ -410,7 +413,7 @@
 <!-- Modal motivo del día en cero -->
 <div class="overlay" id="motivo-overlay">
   <div class="card" style="max-width:400px;width:100%" onclick="event.stopPropagation()">
-    <h2 id="motivo-title">📅 Día sin cobro</h2>
+    <h2 id="motivo-title">📅 Tarifa del día</h2>
     <p class="mini" style="margin-top:0">¿Qué pasó este día? — <b id="motivo-info"></b></p>
     <div class="pend-box" id="pend-pay" style="display:none">
       <div style="font-weight:800;color:var(--accent);margin-bottom:6px">⏳ Tarifa pendiente de pago</div>
@@ -419,6 +422,13 @@
         <button class="btn primary" onclick="pagarPendiente()">✅ Ya pagó</button>
       </div>
       <p class="mini" style="margin:6px 0 0">Escribe lo que pagó y toca <b>Ya pagó</b>.</p>
+    </div>
+    <div class="pend-box" id="dia-cobro" style="border-color:var(--green);background:rgba(34,197,94,.08)">
+      <div style="font-weight:800;color:var(--green);margin-bottom:6px">💵 Pagó la tarifa</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="number" id="dia-monto" inputmode="numeric" min="0" step="1" placeholder="Monto cobrado" style="flex:1">
+        <button class="btn primary" onclick="guardarCobro()">Guardar</button>
+      </div>
     </div>
     <div class="pend-box" id="pend-new">
       <div style="font-weight:800;color:var(--accent);margin-bottom:6px">⏳ ¿Trabajó pero no pagó?</div>
@@ -542,11 +552,13 @@ function openMotivo(veh,date){
   const isPend = !!(ex && ex.amount===0 && ex.pendiente);
   document.getElementById('motivo-text').value = (ex && ex.amount===0 && ex.motivo && !isPend)?ex.motivo:'';
   document.getElementById('pend-pay').style.display = isPend?'block':'none';
-  document.getElementById('motivo-title').textContent = isPend?'⏳ Tarifa pendiente':'📅 Día sin cobro';
+  document.getElementById('motivo-title').textContent = isPend?'⏳ Tarifa pendiente':'📅 Tarifa del día';
   document.getElementById('pend-new').style.display = isPend?'none':'block';
   const base = parseFloat(document.getElementById('def-tarifa').value)||0;
   document.getElementById('pend-paid').value = isPend ? (ex.debe||base||'') : '';
   document.getElementById('pend-debe').value = base||'';
+  document.getElementById('dia-cobro').style.display = isPend?'none':'block';
+  document.getElementById('dia-monto').value = (ex && ex.amount>0) ? ex.amount : (base||'');
   document.getElementById('motivo-info').textContent = esc(veh)+' · '+fmtDate(date);
   document.getElementById('motivo-overlay').classList.add('show');
 }
@@ -559,18 +571,20 @@ function quitarDia(){
   setTarifaRaw(motivoVeh, motivoDate, 0, '');
   save(); document.getElementById('motivo-overlay').classList.remove('show'); renderTarifas();
 }
-/* --- Doble toque en una casilla de tarifa: abre la ventana (pendiente / motivo) --- */
-let _lastTap={key:null,t:0};
+/* --- Abrir la ventana del día: en celular con un toque; en computadora con doble clic --- */
+const TOUCH = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || ('ontouchstart' in window);
+function guardarCobro(){
+  const v=parseFloat(document.getElementById('dia-monto').value)||0;
+  if(v<=0){ alert('Escribe cuánto pagó.'); return; }
+  setTarifaRaw(motivoVeh, motivoDate, v);
+  save(); document.getElementById('motivo-overlay').classList.remove('show'); renderTarifas();
+}
 function initDoubleTap(){
   const g=document.getElementById('tgrid'); if(!g||g._dt) return; g._dt=true;
-  g.addEventListener('pointerup',e=>{
-    const td=e.target.closest('td.tcell'); if(!td) return;
-    const key=td.dataset.veh+'|'+td.dataset.dt, now=Date.now();
-    if(_lastTap.key===key && now-_lastTap.t<450){
-      _lastTap={key:null,t:0}; e.preventDefault();
-      if(document.activeElement) document.activeElement.blur();
-      setTimeout(()=>openMotivo(td.dataset.veh, td.dataset.dt),60);
-    } else _lastTap={key,t:now};
+  g.addEventListener('dblclick',e=>{
+    const td=e.target.closest('td.tcell'); if(!td||td.classList.contains('tbtn')) return;
+    e.preventDefault(); if(document.activeElement) document.activeElement.blur();
+    openMotivo(td.dataset.veh, td.dataset.dt);
   });
 }
 /* --- Tarifa pendiente de pago --- */
@@ -668,7 +682,8 @@ function renderTarifas(){
         } else if(hasMotivo){
           html+=`<td class="cero-cell" title="${esc(ex.motivo)}" onclick="openMotivo('${mE}','${dt}')">🚫<small>${esc(ex.motivo)}</small></td>`;
         } else {
-          html+=`<td class="tcell" data-veh="${esc(mo)}" data-dt="${dt}"><input type="number" inputmode="numeric" min="0" step="1" value="${v?v:''}" placeholder="0" onchange="onTarifaInput('${mE}','${dt}',this.value)"></td>`;
+          if(TOUCH) html+=`<td class="tcell tbtn" onclick="openMotivo('${mE}','${dt}')"><span class="${v?'':'vacio'}">${v?v.toLocaleString('es-HN'):'—'}</span></td>`;
+          else html+=`<td class="tcell" data-veh="${esc(mo)}" data-dt="${dt}"><input type="number" inputmode="numeric" min="0" step="1" value="${v?v:''}" placeholder="0" onchange="onTarifaInput('${mE}','${dt}',this.value)"></td>`;
         }
       });
       grand+=rowTot;

@@ -1,5 +1,5 @@
 /* Service worker: red primero (siempre la última versión), caché como respaldo sin internet */
-const CACHE = 'finanzas-taxi-v2';
+const CACHE = 'finanzas-taxi-v3';
 const ASSETS = ['index.html', 'TAXIS.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -21,7 +21,7 @@ self.addEventListener('fetch', e => {
 
   // Red primero: trae lo último y actualiza la caché; si no hay internet, usa la caché
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res; })
       .catch(() => caches.match(req).then(hit => hit || caches.match('TAXIS.html')))
   );
