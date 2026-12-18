@@ -143,6 +143,22 @@
   .lockbtn{background:#1a2638;border:1px solid #2e3f57;color:#cfe0f5;padding:8px 14px;
     border-radius:9px;font-size:13px;font-weight:600;cursor:pointer}
   .lockbtn:hover{background:#24344c}
+  /* ----- nube ----- */
+  #btnNube{position:relative}
+  #btnNube::after{content:"";position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:#5b6b82}
+  #btnNube.ok::after{background:var(--ok)} #btnNube.pend::after{background:var(--warn)}
+  #btnNube.err::after{background:var(--bad)} #btnNube.sync::after{background:var(--brand)}
+  .ovl{position:fixed;inset:0;z-index:300;background:rgba(4,8,14,.72);display:none;align-items:center;justify-content:center;padding:20px}
+  .ovl.show{display:flex}
+  .ovl .gatebox{max-width:420px}
+  .nubest{display:flex;gap:10px;align-items:flex-start;background:var(--soft2);border:1px solid var(--line);border-radius:11px;padding:11px 13px;font-size:13px;line-height:1.55;margin:12px 0}
+  .nubest .dot{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none;background:#5b6b82}
+  .nubest.ok .dot{background:var(--ok)} .nubest.pend .dot{background:var(--warn)} .nubest.err .dot{background:var(--bad)} .nubest.sync .dot{background:var(--brand)}
+  .gatesep{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:16px 0 12px}
+  .gatesep::before,.gatesep::after{content:"";flex:1;height:1px;background:var(--line)}
+  .nubeq-btns{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+  .nubeq-btns .btn{width:100%;padding:12px;text-align:left}
+  .nubeq-btns .btn small{display:block;font-weight:400;opacity:.8;margin-top:2px}
   /* ----- reparto de dinero ----- */
   .rpwrap{background:var(--soft2);border-radius:11px;padding:13px 14px;margin-top:14px}
   .rpwrap .lbl{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:7px;flex-wrap:wrap;gap:6px}
@@ -315,6 +331,8 @@
       </div>
       <button class="btn" id="gCreate">Crear y entrar</button>
       <div class="gatemsg" id="gMsg1"></div>
+      <div class="gatesep">¿ya usas la app en otro dispositivo?</div>
+      <button class="btn ghost" id="gNube">☁️ Traer mis datos de la nube</button>
       <div class="gatefoot">
         <b>Importante:</b> no hay forma de recuperar la contraseña. Si la olvidas, los datos se pierden.
         Anótala en un lugar seguro y exporta un respaldo desde la pestaña <b>Datos</b>.
@@ -355,6 +373,7 @@
   <div class="monthbox">
     <label style="margin:0;color:#9fb3cd">Mes</label>
     <input type="month" id="mesSel" style="width:auto">
+    <button class="lockbtn" id="btnNube" title="Respaldo en la nube">☁️</button>
     <button class="lockbtn" id="btnCfg" title="Ajustes">⚙️</button>
     <button class="lockbtn" id="btnLock" title="Bloquear la app">🔒</button>
   </div>
@@ -788,6 +807,11 @@
     </div>
   </div>
 
+  <div class="card" style="margin-top:16px" id="nubeCard">
+    <h2>☁️ Respaldo en la nube</h2>
+    <div id="nubeBox"></div>
+  </div>
+
   <div class="grid cols2" style="margin-top:16px">
     <div class="card">
       <h2>Copia de seguridad</h2>
@@ -828,6 +852,33 @@
 </main>
 
 <div class="toast" id="toast"></div>
+
+<!-- ventana: entrar a la nube -->
+<div class="ovl" id="nubeDlg">
+  <div class="gatebox">
+    <div class="lockicon">☁️</div>
+    <h2 id="nlTit">Respaldo en la nube</h2>
+    <p id="nlTxt">Escribe la contraseña de tu cuenta en la nube.</p>
+    <div class="field"><label>Cuenta <a href="#" id="nlOtro" class="lnk mut" style="float:right;font-weight:400">usar otro correo</a></label>
+      <input type="email" id="nlEmail" autocomplete="username" inputmode="email" readonly></div>
+    <div class="field"><label>Contraseña de la nube</label><input type="password" id="nlPass" autocomplete="current-password"></div>
+    <button class="btn" id="nlOk">Entrar</button>
+    <button class="btn ghost" id="nlX" style="margin-top:8px">Cancelar</button>
+    <div style="text-align:center;margin-top:12px"><a href="#" id="nlOlvide" class="lnk">¿Olvidaste la contraseña de la nube?</a></div>
+    <div class="gatemsg" id="nlMsg"></div>
+    <div class="gatefoot">Esta contraseña es la de tu cuenta en la nube. La contraseña de la app (la que cifra tus datos) sigue siendo aparte y nunca sale de tu dispositivo.</div>
+  </div>
+</div>
+
+<!-- ventana: elegir qué datos conservar -->
+<div class="ovl" id="nubeQ">
+  <div class="gatebox">
+    <div class="lockicon">⚖️</div>
+    <h2 id="nqTit"></h2>
+    <p id="nqTxt" style="margin-bottom:0"></p>
+    <div class="nubeq-btns" id="nqBtns"></div>
+  </div>
+</div>
 
 <script>
 "use strict";
@@ -918,13 +969,15 @@ async function decryptBlob(blob, pass){
 /* ================= estado y persistencia ================= */
 let S = null, CKEY = null, CSALT = null, saveTimer = null;
 
-function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(doSave, 150); }
+function save(){ marcarCambio(); clearTimeout(saveTimer); saveTimer = setTimeout(doSave, 150); }
+function marcarCambio(){ try{ localStorage.setItem(KEY+"_ts", String(Date.now())); }catch(e){} }
 async function doSave(){
   if(!CKEY || !S) return;
   try{
     const blob = await encryptWith(S, CKEY, CSALT);
     localStorage.setItem(KEY, JSON.stringify(blob));
-  }catch(e){ toast("No se pudo guardar (¿modo privado?)"); }
+  }catch(e){ toast("No se pudo guardar (¿modo privado?)"); return; }
+  if(typeof nubeProgramar==="function") nubeProgramar();
 }
 
 /* ---------- utilidades ---------- */
@@ -2970,8 +3023,8 @@ $("#impFile").addEventListener("change",e=>{
   r.readAsText(f);
 });
 $("#wipe").addEventListener("click",()=>{
-  if(!confirm("Se borrará todo, incluida la contraseña. ¿Continuar?")) return;
-  localStorage.removeItem(KEY); localStorage.removeItem(OLDKEY);
+  if(!confirm("Se borrará todo lo de este dispositivo, incluida la contraseña (el respaldo en la nube no se toca). ¿Continuar?")) return;
+  localStorage.removeItem(KEY); localStorage.removeItem(OLDKEY); nubeOlvidarLocal();
   location.reload();
 });
 
@@ -2988,11 +3041,322 @@ $("#pwChange").addEventListener("click", async ()=>{
   catch(e){ msg.className="gatemsg err"; msg.textContent="La contraseña actual no es correcta."; return; }
   CSALT = crypto.getRandomValues(new Uint8Array(16));
   CKEY  = await derive(n1, CSALT, ITER);
+  marcarCambio();
   await doSave();
   $("#pwOld").value=$("#pwNew1").value=$("#pwNew2").value="";
   msg.className="gatemsg ok"; msg.textContent="Contraseña actualizada.";
   toast("Contraseña cambiada");
 });
+
+/* ================= RESPALDO EN LA NUBE (Firebase) =================
+   Se sube el MISMO bloque cifrado que se guarda en este dispositivo: en la nube nadie puede leerlo
+   sin la contraseña de la app. Documento: hogar/{uid}  +  una copia por día en hogar/{uid}/copias/{fecha}.
+   Reglas para no perder registros:
+     · si la nube está vacía, se suben los datos de aquí;
+     · si solo cambió la nube (otro dispositivo), se bajan; si solo cambió aquí, se suben;
+     · si cambiaron los dos, se pregunta cuál conservar;
+     · antes de reemplazar los datos de aquí se guarda una copia en este dispositivo (…_previo). */
+const FIREBASE_CONFIG = {
+  apiKey:"AIzaSyCvL48BdJPbFVWoMJtM2SLRDhItMqp5Ogc",
+  authDomain:"finanzas-taxi-f7a0c.firebaseapp.com",
+  projectId:"finanzas-taxi-f7a0c",
+  storageBucket:"finanzas-taxi-f7a0c.firebasestorage.app",
+  messagingSenderId:"430445076013",
+  appId:"1:430445076013:web:3958e72490484ad2b162a4"
+};
+const NUBE_CORREO = "gdavid003@gmail.com";   /* cuenta de la nube del dueño */
+const NUBE_ON = "fh_nube_on", TS_LOCAL = KEY+"_ts", TS_SYNC = KEY+"_sync", PREVIO = KEY+"_previo";
+const NUBE = {auth:null, db:null, user:null, listo:null, estado:"off", msg:"", info:null, timer:null, corriendo:false, otraVez:false, modoDlg:"", copias:null};
+const lsNum = k => Number(localStorage.getItem(k))||0;
+const fechaHora = ms => ms ? new Date(ms).toLocaleString("es-HN",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"}) : "—";
+function dispositivo(){
+  if(window.AndroidApp) return "App Android";
+  return /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? "Celular" : "Computadora";
+}
+function nubeOlvidarLocal(){ [TS_LOCAL, TS_SYNC].forEach(k=>localStorage.removeItem(k)); }
+
+function nubeEstado(estado, msg){ NUBE.estado = estado; NUBE.msg = msg||""; renderNube(); }
+function nubeError(e){
+  const c = (e && e.code) || "";
+  if(c==="permission-denied" || c==="firestore/permission-denied")
+    return nubeEstado("err", 'Firebase no dejó guardar. En la consola de Firebase → Firestore → Reglas agrega:<br><code>match /hogar/{uid}/{doc=**} { allow read, write: if request.auth != null &amp;&amp; request.auth.uid == uid; }</code>');
+  if(c==="unavailable" || !navigator.onLine) return nubeEstado("pend", "Sin conexión. Se respaldará cuando vuelva el internet.");
+  nubeEstado("err", "Error de la nube: " + esc(c || (e && e.message) || e));
+}
+
+function cargarScript(src){
+  return new Promise((ok, mal)=>{ const t=document.createElement("script"); t.src=src; t.onload=ok;
+    t.onerror=()=>mal(new Error("sin-sdk")); document.head.appendChild(t); });
+}
+function nubeIniciar(){
+  if(NUBE.listo) return NUBE.listo;
+  NUBE.listo = (async ()=>{
+    if(typeof firebase==="undefined" || !firebase.firestore){
+      const B = "https://www.gstatic.com/firebasejs/10.12.2/";
+      try{
+        await cargarScript(B+"firebase-app-compat.js");
+        await cargarScript(B+"firebase-auth-compat.js");
+        await cargarScript(B+"firebase-firestore-compat.js");
+      }catch(e){ NUBE.listo = null; nubeEstado("pend", "No se pudo conectar con la nube (revisa el internet)."); throw e; }
+    }
+    if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    NUBE.auth = firebase.auth(); NUBE.db = firebase.firestore();
+    await new Promise(ok=>{
+      let primera = true;
+      NUBE.auth.onAuthStateChanged(u=>{
+        NUBE.user = u || null;
+        if(u){ localStorage.setItem(NUBE_ON, "1"); if(CKEY) nubeSync("login"); else nubeEstado("ok", ""); }
+        else nubeEstado("off", "");
+        if(primera){ primera = false; ok(); }
+      });
+    });
+  })();
+  return NUBE.listo;
+}
+const nubeDoc = () => NUBE.db.collection("hogar").doc(NUBE.user.uid);
+
+/* se llama después de cada guardado */
+function nubeProgramar(){
+  if(!NUBE.user) return;
+  nubeEstado("pend", "Cambios por respaldar…");
+  clearTimeout(NUBE.timer);
+  NUBE.timer = setTimeout(()=>nubeSync("auto"), 4000);
+}
+function nubeAlAbrir(){
+  if(NUBE.user) nubeSync("abrir");
+  else if(localStorage.getItem(NUBE_ON)) nubeIniciar().catch(()=>{});
+}
+
+async function nubeSubir(blobTxt, ts){
+  if(blobTxt.length > 950000) throw {code:"muy-grande", message:"El respaldo pasa de 1 MB; exporta uno manual."};
+  const doc = {blob: blobTxt, ts, disp: dispositivo(), subido: firebase.firestore.FieldValue.serverTimestamp()};
+  await nubeDoc().set(doc);
+  await nubeDoc().collection("copias").doc(hoyISO()).set(doc);
+  localStorage.setItem(TS_SYNC, String(ts));
+  NUBE.info = {ts, disp: doc.disp}; NUBE.copias = null;
+}
+
+/* decide si subir, bajar o preguntar */
+async function nubeSync(motivo){
+  if(!NUBE.user) return;
+  if(NUBE.corriendo){ NUBE.otraVez = true; return; }
+  NUBE.corriendo = true; clearTimeout(NUBE.timer);
+  try{
+    nubeEstado("sync", "Revisando la nube…");
+    const snap = await nubeDoc().get();
+    const local = localStorage.getItem(KEY);
+    const lt = lsNum(TS_LOCAL), st = lsNum(TS_SYNC);
+    if(!snap.exists){
+      if(local){ await nubeSubir(local, lt || Date.now()); toast("Datos respaldados en la nube ☁️"); }
+      return nubeEstado("ok", "");
+    }
+    const d = snap.data(), ct = Number(d.ts)||0;
+    NUBE.info = {ts: ct, disp: d.disp||""};
+    if(!local || ct === lt){ if(ct===lt) localStorage.setItem(TS_SYNC, String(ct)); return nubeEstado("ok", ""); }
+    const nubeCambio = ct > st, aquiCambio = lt > st;
+    if(!nubeCambio){
+      if(aquiCambio) await nubeSubir(local, lt);
+      return nubeEstado("ok", "");
+    }
+    if(!CKEY) return nubeEstado("pend", "Hay datos nuevos en la nube; se traerán al desbloquear.");
+    if(!aquiCambio){
+      if(await nubeAdoptar(d, false)) toast("Datos actualizados desde la nube");
+      return nubeEstado("ok", "");
+    }
+    /* cambiaron los dos lados */
+    const r = await nubePreguntar("¿Qué datos conservo?",
+      `La nube tiene datos guardados desde <b>${esc(d.disp||"otro dispositivo")}</b> el <b>${fechaHora(ct)}</b>, y en este dispositivo también hay cambios (${fechaHora(lt)}).`,
+      [{v:"nube", t:"Usar los de la nube", s:"Los de este dispositivo se guardan como copia aquí"},
+       {v:"aqui", t:"Usar los de este dispositivo", s:"Se suben a la nube; la versión anterior queda en las copias diarias"},
+       {v:"", t:"Decidir después", s:"No se cambia nada por ahora", ghost:true}]);
+    if(r==="nube"){ await nubeAdoptar(d, false); toast("Datos traídos de la nube"); }
+    else if(r==="aqui"){
+      await nubeDoc().collection("copias").doc("antes-" + new Date(ct).toISOString().slice(0,10)).set(d);
+      await nubeSubir(local, lt); toast("Datos de este dispositivo respaldados");
+    }
+    else return nubeEstado("pend", "Hay diferencias con la nube sin resolver. Toca «Respaldar ahora» para decidir.");
+    nubeEstado("ok", "");
+  }catch(e){ nubeError(e); }
+  finally{
+    NUBE.corriendo = false;
+    if(NUBE.otraVez){ NUBE.otraVez = false; nubeSync("otra"); }
+  }
+}
+
+/* reemplaza los datos de aquí por los de la nube (guardando antes una copia local) */
+async function nubeAdoptar(d, esCopia){
+  const blob = JSON.parse(d.blob);
+  let r = null;
+  if(CKEY && CSALT && blob.salt === b64(CSALT)){
+    try{
+      const pt = await SUB.decrypt({name:"AES-GCM", iv:unb64(blob.iv)}, CKEY, unb64(blob.ct));
+      r = {data: JSON.parse(DEC.decode(pt)), key: CKEY, salt: CSALT};
+    }catch(e){ r = null; }
+  }
+  while(!r){
+    const p = prompt("Los datos de la nube se guardaron con otra contraseña de la app.\nEscríbela para abrirlos (desde ahora será la contraseña de la app también aquí):");
+    if(p===null) return false;
+    try{ r = await decryptBlob(blob, p); }catch(e){ toast("Contraseña incorrecta"); }
+  }
+  const prev = localStorage.getItem(KEY);
+  if(prev) localStorage.setItem(PREVIO, prev);
+  S = Object.assign(seed(), r.data); CKEY = r.key; CSALT = r.salt;
+  if(esCopia){
+    marcarCambio(); await doSave();            /* la copia restaurada pasa a ser la versión actual */
+  } else {
+    const ct = Number(d.ts)||Date.now();
+    localStorage.setItem(KEY, d.blob);
+    localStorage.setItem(TS_LOCAL, String(ct)); localStorage.setItem(TS_SYNC, String(ct));
+  }
+  renderAll();
+  return true;
+}
+
+function nubePreguntar(tit, txt, ops){
+  return new Promise(ok=>{
+    $("#nqTit").textContent = tit; $("#nqTxt").innerHTML = txt;
+    $("#nqBtns").innerHTML = ops.map((o,i)=>`<button class="btn${o.ghost?" ghost":""}" data-i="${i}">${esc(o.t)}${o.s?`<small>${esc(o.s)}</small>`:""}</button>`).join("");
+    $$("#nqBtns button").forEach(b=>b.addEventListener("click",()=>{ $("#nubeQ").classList.remove("show"); ok(ops[b.dataset.i].v); }));
+    $("#nubeQ").classList.add("show");
+  });
+}
+
+/* ---------- ventana de entrar ---------- */
+function nubeAbrirLogin(modo){
+  NUBE.modoDlg = modo || "";
+  $("#nlTit").textContent = modo==="restaurar" ? "Traer mis datos de la nube" : "Respaldo en la nube";
+  $("#nlTxt").textContent = modo==="restaurar"
+    ? "Escribe la contraseña de tu cuenta en la nube. Después te pediré la contraseña de la app para abrir tus datos."
+    : "Escribe la contraseña de tu cuenta en la nube (la misma de la app de Taxis). Se subirán todos tus datos, cifrados.";
+  const em = $("#nlEmail");
+  if(!em.value || em.readOnly){ em.value = NUBE_CORREO; em.readOnly = true; }
+  $("#nlMsg").textContent = ""; $("#nlMsg").className = "gatemsg";
+  $("#nubeDlg").classList.add("show");
+  setTimeout(()=>(em.readOnly ? $("#nlPass") : em).focus(), 60);
+  nubeIniciar().catch(()=>{ $("#nlMsg").className="gatemsg err"; $("#nlMsg").textContent="No hay conexión con la nube. Revisa el internet."; });
+}
+$("#nlOlvide").addEventListener("click", async e=>{
+  e.preventDefault();
+  const msg = $("#nlMsg"), em = $("#nlEmail").value.trim();
+  if(!em){ msg.className="gatemsg err"; msg.textContent="Escribe primero el correo."; return; }
+  if(!confirm("¿Enviar un correo a " + em + " para poner una contraseña nueva de la nube?")) return;
+  msg.className = "gatemsg"; msg.textContent = "Enviando…";
+  try{
+    await nubeIniciar();
+    await NUBE.auth.sendPasswordResetEmail(em);
+    msg.className = "gatemsg ok";
+    msg.textContent = "Listo: revisa " + em + " (también en Spam). Abre el enlace, pon una contraseña nueva y vuelve aquí a entrar con ella.";
+  }catch(err){
+    msg.className = "gatemsg err";
+    msg.textContent = err && err.code==="auth/too-many-requests" ? "Demasiados intentos. Espera unos minutos."
+      : err && err.code==="auth/network-request-failed" ? "Sin conexión a internet."
+      : "No se pudo enviar el correo: " + ((err && (err.code||err.message)) || err);
+  }
+});
+$("#nlOtro").addEventListener("click", e=>{
+  e.preventDefault(); const em = $("#nlEmail"); em.readOnly = false; em.value = ""; em.focus(); });
+$("#nlX").addEventListener("click", ()=>{ $("#nubeDlg").classList.remove("show"); $("#nlPass").value=""; });
+$("#nlPass").addEventListener("keydown", e=>{ if(e.key==="Enter") $("#nlOk").click(); });
+$("#nlOk").addEventListener("click", async ()=>{
+  const msg = $("#nlMsg"); msg.className = "gatemsg";
+  const em = $("#nlEmail").value.trim(), pw = $("#nlPass").value;
+  if(!em || !pw){ msg.className="gatemsg err"; msg.textContent="Escribe correo y contraseña."; return; }
+  msg.textContent = "Entrando…";
+  try{
+    await nubeIniciar();
+    if(NUBE.modoDlg==="restaurar"){
+      const cred = await NUBE.auth.signInWithEmailAndPassword(em, pw);
+      NUBE.user = cred.user;
+      msg.textContent = "Buscando tus datos…";
+      const snap = await nubeDoc().get();
+      if(!snap.exists){ msg.className="gatemsg err"; msg.textContent="Esta cuenta todavía no tiene datos en la nube. Crea tu contraseña aquí y se subirán."; return; }
+      const d = snap.data(), ct = Number(d.ts)||Date.now();
+      localStorage.setItem(KEY, d.blob);
+      localStorage.setItem(TS_LOCAL, String(ct)); localStorage.setItem(TS_SYNC, String(ct));
+      $("#nubeDlg").classList.remove("show"); $("#nlPass").value="";
+      showGate("unlock");
+      $("#gMsg2").className = "gatemsg ok";
+      $("#gMsg2").textContent = "Datos traídos de la nube (" + fechaHora(ct) + "). Escribe la contraseña de la app.";
+    } else {
+      await NUBE.auth.signInWithEmailAndPassword(em, pw);   /* onAuthStateChanged hace la sincronización */
+      $("#nubeDlg").classList.remove("show"); $("#nlPass").value="";
+      toast("Conectado a la nube");
+    }
+  }catch(e){
+    const mapa = {"auth/invalid-credential":"Esa no es la contraseña de tu cuenta de la nube (es la de la app de Taxis, no la de Gmail). Si no la recuerdas, toca «¿Olvidaste la contraseña de la nube?».",
+      "auth/wrong-password":"Contraseña incorrecta. Si no la recuerdas, toca «¿Olvidaste la contraseña de la nube?».",
+      "auth/user-not-found":"Ese correo no tiene cuenta.","auth/invalid-email":"El correo no es válido.",
+      "auth/too-many-requests":"Demasiados intentos. Espera un momento.","auth/network-request-failed":"Sin conexión a internet."};
+    msg.className = "gatemsg err";
+    msg.textContent = mapa[e && e.code] || ("No se pudo entrar: " + ((e && (e.code||e.message)) || e));
+    if(e && e.code==="permission-denied") nubeError(e);
+  }
+});
+$("#gNube").addEventListener("click", ()=>nubeAbrirLogin("restaurar"));
+$("#btnNube").addEventListener("click", ()=>{ irA("ajustes"); setTimeout(()=>$("#nubeCard").scrollIntoView({behavior:"smooth", block:"start"}), 50); });
+window.addEventListener("online", ()=>{ if(NUBE.user && CKEY) nubeSync("online"); else if(localStorage.getItem(NUBE_ON) && !NUBE.listo) nubeIniciar().catch(()=>{}); });
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && NUBE.user && CKEY) nubeSync("volver"); });
+
+/* ---------- tarjeta en Ajustes ---------- */
+function renderNube(){
+  const b = $("#btnNube");
+  if(b){ b.className = "lockbtn " + (NUBE.user ? NUBE.estado : (NUBE.estado==="err"?"err":""));
+    b.title = NUBE.user ? "Nube: " + NUBE.user.email : "Respaldo en la nube (sin conectar)"; }
+  const box = $("#nubeBox"); if(!box) return;
+  if(!NUBE.user){
+    box.innerHTML = `
+      <p class="note">Guarda una copia <b>cifrada</b> de tus datos en la nube para no perderlos si se daña el celular o la computadora,
+      y para usarlos en otro dispositivo. Tu cuenta: <b>${esc(NUBE_CORREO)}</b>.</p>
+      ${NUBE.msg ? `<div class="nubest ${NUBE.estado}"><span class="dot"></span><div>${NUBE.msg}</div></div>` : ""}
+      <button class="btn" id="nbIn" style="margin-top:10px">Conectar mi cuenta</button>`;
+    $("#nbIn").addEventListener("click", ()=>nubeAbrirLogin(""));
+    return;
+  }
+  const i = NUBE.info, st = lsNum(TS_SYNC);
+  const txt = {ok:"Todo respaldado", pend:"Pendiente", sync:"Sincronizando…", err:"Problema", off:""}[NUBE.estado] || "";
+  box.innerHTML = `
+    <div class="nubest ${NUBE.estado}"><span class="dot"></span><div>
+      <b>${txt}</b> · conectado como <b>${esc(NUBE.user.email)}</b><br>
+      Último respaldo: ${st ? fechaHora(st) : "todavía no"}${i && i.disp ? " · desde " + esc(i.disp) : ""}
+      ${NUBE.msg ? "<br>" + NUBE.msg : ""}</div></div>
+    <p class="note">Cada cambio se sube solo a los pocos segundos. La nube guarda además una copia por día.</p>
+    <div class="row" style="margin-top:10px;gap:8px">
+      <button class="btn" id="nbSync">Respaldar ahora</button>
+      <button class="btn ghost" id="nbCop">Copias anteriores</button>
+      <button class="btn ghost" id="nbOut">Cerrar sesión</button>
+    </div>
+    <div id="nbCopias"></div>`;
+  $("#nbSync").addEventListener("click", ()=>nubeSync("manual"));
+  $("#nbOut").addEventListener("click", async ()=>{
+    if(!confirm("¿Cerrar sesión de la nube en este dispositivo? Tus datos se quedan aquí y en la nube.")) return;
+    try{ await NUBE.auth.signOut(); }catch(e){}
+    localStorage.removeItem(NUBE_ON); localStorage.removeItem(TS_SYNC); NUBE.info = null; NUBE.copias = null;
+    nubeEstado("off", ""); toast("Sesión de la nube cerrada");
+  });
+  $("#nbCop").addEventListener("click", nubeListarCopias);
+  if(NUBE.copias) pintarCopias();
+}
+async function nubeListarCopias(){
+  try{
+    const q = await nubeDoc().collection("copias").get();
+    NUBE.copias = q.docs.map(x=>({id:x.id, ...x.data()})).sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,20);
+    pintarCopias();
+  }catch(e){ nubeError(e); }
+}
+function pintarCopias(){
+  const c = $("#nbCopias"); if(!c) return;
+  if(!NUBE.copias.length){ c.innerHTML = '<div class="empty">Todavía no hay copias.</div>'; return; }
+  c.innerHTML = `<div style="margin-top:12px"><label>Copias guardadas en la nube</label>
+    <div class="row" style="gap:8px"><select id="nbSel" style="flex:1">${NUBE.copias.map((x,i)=>
+      `<option value="${i}">${fechaHora(x.ts)} · ${esc(x.disp||"")}${x.id.startsWith("antes-")?" (antes de reemplazar)":""}</option>`).join("")}</select>
+    <button class="btn ghost" id="nbRest">Restaurar</button></div>
+    <div class="note" style="margin-top:6px">Al restaurar, lo de ahora se guarda como copia en este dispositivo y la copia elegida pasa a ser la versión actual.</div></div>`;
+  $("#nbRest").addEventListener("click", async ()=>{
+    const x = NUBE.copias[Number($("#nbSel").value)];
+    if(!confirm("¿Restaurar la copia del " + fechaHora(x.ts) + "? Reemplaza los datos de ahora (que se guardan como copia aquí).")) return;
+    try{ if(await nubeAdoptar(x, true)) toast("Copia restaurada"); }catch(e){ nubeError(e); }
+  });
+}
 
 /* ================= PANTALLA DE BLOQUEO ================= */
 const gate=$("#gate");
@@ -3010,6 +3374,7 @@ function abrirApp(){
   renderAll();
   irA("resumen");
   resetIdle();
+  nubeAlAbrir();
 }
 async function bloquear(){
   /* guarda lo ultimo antes de bloquear: si no, el cambio recien hecho se perdia */
@@ -3042,6 +3407,7 @@ $("#gCreate").addEventListener("click", async ()=>{
   S = base;
   CSALT = crypto.getRandomValues(new Uint8Array(16));
   CKEY  = await derive(p1, CSALT, ITER);
+  marcarCambio();
   await doSave();
   localStorage.removeItem(OLDKEY);
   abrirApp();
@@ -3067,8 +3433,8 @@ $("#gPass").addEventListener("keydown", e=>{ if(e.key==="Enter") $("#gEnter").cl
 $("#gPass2").addEventListener("keydown", e=>{ if(e.key==="Enter") $("#gCreate").click(); });
 $("#gReset").addEventListener("click", e=>{
   e.preventDefault();
-  if(!confirm("Se borrarán TODOS los datos guardados y empezarás de cero. ¿Continuar?")) return;
-  localStorage.removeItem(KEY); localStorage.removeItem(OLDKEY); location.reload();
+  if(!confirm("Se borrarán TODOS los datos guardados en este dispositivo y empezarás de cero (el respaldo en la nube no se toca). ¿Continuar?")) return;
+  localStorage.removeItem(KEY); localStorage.removeItem(OLDKEY); nubeOlvidarLocal(); location.reload();
 });
 
 /* bloqueo automático por inactividad (15 min) */
@@ -3091,7 +3457,11 @@ mzPrevVenta();
 /* ---------- arranque ---------- */
 (function boot(){
   if(!SUB){ showGate("nocrypto"); return; }
+  /* datos de antes de la nube: les pongo fecha para poder compararlos */
+  if(localStorage.getItem(KEY) && !localStorage.getItem(KEY+"_ts")) marcarCambio();
   showGate(localStorage.getItem(KEY) ? "unlock" : "setup");
+  if(localStorage.getItem(NUBE_ON)) nubeIniciar().catch(()=>{});
+  renderNube();
 })();
 </script>
 </body>
