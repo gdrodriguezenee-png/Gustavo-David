@@ -2919,6 +2919,9 @@ $("#cAdd").addEventListener("click",()=>{
 });
 
 function download(name, content, type){
+  /* dentro de la app Android: abre "Guardar como…" del celular */
+  if(window.AndroidApp && typeof window.AndroidApp.guardarArchivo==="function"){
+    window.AndroidApp.guardarArchivo(name, String(content), type||""); return; }
   const b=new Blob([content],{type}); const u=URL.createObjectURL(b);
   const a=document.createElement("a"); a.href=u; a.download=name; a.click(); URL.revokeObjectURL(u);
 }
