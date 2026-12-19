@@ -316,6 +316,10 @@
 <!-- ================= PANTALLA DE BLOQUEO ================= -->
 <div id="gate">
   <div class="gatebox">
+    <div id="zipAviso" style="display:none;background:#3a2410;border:1px solid #8a5a1c;color:#ffd9a3;border-radius:11px;padding:11px 13px;font-size:13px;line-height:1.5;margin-bottom:16px">
+      ⚠️ <b>Abriste la app desde dentro del zip.</b> Lo que guardes aquí se pierde al cerrar.
+      Descomprime el zip (clic derecho → <i>Extraer todo</i>) y abre siempre el mismo archivo, en la misma carpeta.
+    </div>
     <div id="gSetup" style="display:none">
       <div class="lockicon">🔐</div>
       <h2>Protege tus finanzas</h2>
@@ -482,6 +486,8 @@
       <div><button class="btn" id="aAdd" style="width:100%">Agregar cuenta</button></div>
     </div>
     <div class="bgrid" id="gridAct"></div>
+    <div style="margin-top:12px"><button class="btn ghost sm" data-unir="cuentas">🔗 Unir cuentas repetidas</button></div>
+    <div id="unir_cuentas"></div>
   </div>
 
   <div>
@@ -501,6 +507,8 @@
         <div><button class="btn" id="dAdd" style="width:100%">Agregar tarjeta</button></div>
       </div>
       <div class="bgrid" id="gridDeu"></div>
+      <div style="margin-top:12px"><button class="btn ghost sm" data-unir="deudas">🔗 Unir tarjetas repetidas</button></div>
+      <div id="unir_deudas"></div>
       <p class="note" id="deuNota" style="margin:14px 0 0"></p>
     </div>
   </div>
@@ -825,6 +833,20 @@
       <div style="margin-top:16px">
         <label>Importar respaldo</label>
         <input type="file" id="impFile" accept="application/json">
+      </div>
+      <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">
+        <label>🧩 Combinar respaldos (junta varios sin borrar nada)</label>
+        <input type="file" id="combFile" accept="application/json,.json" multiple>
+        <div class="note" style="margin-top:6px">Elige uno o varios respaldos a la vez. Se suman a lo que ya tienes aquí:
+        no se borra nada y lo repetido queda una sola vez.</div>
+        <div id="combRes"></div>
+      </div>
+      <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">
+        <label>🧹 Quitar repetidos</label>
+        <button class="btn ghost" id="dupBuscar">Buscar registros repetidos</button>
+        <div class="note" style="margin-top:6px">Busca movimientos, deudas, cuentas, tarjetas y demás que quedaron dos veces
+        (por ejemplo, después de combinar). Te muestra la lista antes de quitar nada.</div>
+        <div id="dupRes"></div>
       </div>
     </div>
 
@@ -3358,6 +3380,431 @@ function pintarCopias(){
   });
 }
 
+/* ================= COMBINAR RESPALDOS =================
+   Junta varios respaldos (cifrados o no) con lo que ya hay. Nada se borra:
+   · registros con el mismo id, o con el mismo contenido, cuentan una sola vez;
+   · cuentas, tarjetas, metas, pagos mensuales y cosechas se reconocen por su nombre
+     (se queda el saldo de la copia más completa);
+   · la copia con más registros se usa como base. Antes de combinar se guarda una copia para deshacer. */
+const normTxt = v => String(v==null?"":v).trim().toLowerCase();
+function firma(o, sin){
+  const c = {}; Object.keys(o).sort().forEach(k=>{ if(!sin.includes(k)) c[k] = o[k]; });
+  return JSON.stringify(c);
+}
+function pesoDatos(d){
+  const mz = d.maiz||{}, rp = d.reparto||{};
+  return (d.movimientos||[]).length + (d.financiamientos||[]).length + (d.pagos||[]).length
+    + (mz.gastos||[]).length + (mz.ventas||[]).length + (mz.deudas||[]).length
+    + (rp.prestamos||[]).length + Object.keys(d.balHist||{}).length + Object.keys(d.pagosHechos||{}).length;
+}
+const DESC_MUESTRA = ["Salario mensual","Ingreso taxis"];
+function esMuestra(d){   /* app recién creada que solo tiene los datos de ejemplo */
+  return (d.movimientos||[]).length<=2 && (d.movimientos||[]).every(m=>DESC_MUESTRA.includes(m.desc))
+    && !(d.pagos||[]).length && !(d.financiamientos||[]).length && !((d.maiz||{}).ventas||[]).length;
+}
+/* agrega a "base" lo de "extra" que no esté; devuelve cuántos agregó */
+function unirLista(base, extra, op){
+  op = op || {};
+  const sin = op.sin || ["id"];
+  const ids = new Set(base.map(x=>x.id));
+  const firmas = new Map(base.map(x=>[firma(x, sin), x]));
+  const claves = op.clave ? new Map() : null, usados = new Map();
+  if(claves) base.forEach(x=>{ const k = op.clave(x); if(k){ if(!claves.has(k)) claves.set(k, []); claves.get(k).push(x); } });
+  let n = 0;
+  (extra||[]).forEach(x0=>{
+    const x = op.prep ? op.prep(JSON.parse(JSON.stringify(x0))) : JSON.parse(JSON.stringify(x0));
+    const dar = destino => { if(op.mapa) op.mapa[x0.id] = destino; };
+    if(x.id && ids.has(x.id)){ dar(x.id); return; }
+    const k = claves ? op.clave(x) : null;
+    if(k){
+      const arr = claves.get(k) || [], u = usados.get(k) || 0;
+      if(u < arr.length){ usados.set(k, u+1); dar(arr[u].id); return; }
+    }
+    const f = firma(x, sin);
+    if(!k && firmas.has(f)){ dar(firmas.get(f).id); return; }
+    if(!x.id) x.id = id();
+    base.push(x); ids.add(x.id); firmas.set(f, x);
+    if(k){ if(!claves.has(k)) claves.set(k, []); claves.get(k).push(x); usados.set(k, claves.get(k).length); }
+    dar(x.id); n++;
+  });
+  return n;
+}
+/* identidad de un registro: campos que no cambian al editarlo (abonos, pagado, cuotas...) */
+const nM = v => r2(Number(v)||0);
+const IDENT = {
+  mov: m => [m.fecha, m.tipo, nM(m.monto), normTxt(m.desc)].join("|"),
+  fin: f => [normTxt(f.persona), normTxt(f.concepto), f.tipo, nM(f.monto), f.inicio].join("|"),
+  mz_gastos: g => [g.fecha, normTxt(g.desc), g.cat, nM(g.monto)].join("|"),
+  mz_ventas: v => [v.fecha, nM(v.qq), nM(v.precio), normTxt(v.comprador)].join("|"),
+  mz_deudas: d => [d.fecha, normTxt(d.persona), normTxt(d.concepto), nM(d.monto), !!d.resta].join("|"),
+  nom: x => normTxt(x.nom) || null
+};
+/* qué versión está "más avanzada": más abonos, más cuotas pagadas, más datos */
+function avance(x){
+  const ab = Array.isArray(x.abonos) ? x.abonos.length : 0;
+  const pg = Array.isArray(x.pagos) ? x.pagos.filter(Boolean).length : 0;
+  return ab*1000 + (pg + (x.pagada ? 1 : 0))*100 + JSON.stringify(x).length/1000;
+}
+
+function combinarDatos(B, D){
+  const r = {movs:0, cuentas:0, deudas:0, otros:0};
+  const porNom = x => normTxt(x.nom) || null;
+  B.categorias = B.categorias || {ingreso:[], gasto:[]};
+  ["ingreso","gasto"].forEach(t=>{ B.categorias[t] = B.categorias[t]||[];
+    ((D.categorias||{})[t]||[]).forEach(c=>{ if(!B.categorias[t].includes(c)) B.categorias[t].push(c); }); });
+  B.medios = B.medios || []; (D.medios||[]).forEach(m=>{ if(!B.medios.includes(m)) B.medios.push(m); });
+  B.presupuesto = B.presupuesto || {};
+  Object.entries(D.presupuesto||{}).forEach(([k,v])=>{ if(!(k in B.presupuesto)) B.presupuesto[k] = v; });
+
+  r.cuentas += unirLista(B.cuentas = B.cuentas||[], D.cuentas, {clave:porNom});
+  r.deudas  += unirLista(B.deudas  = B.deudas||[],  D.deudas,  {clave:porNom});
+  r.otros   += unirLista(B.metas   = B.metas||[],   D.metas,   {clave:porNom});
+  const mapaMov = {};
+  r.movs    += unirLista(B.movimientos = B.movimientos||[], D.movimientos, {mapa:mapaMov, clave:IDENT.mov});
+  r.otros   += unirLista(B.financiamientos = B.financiamientos||[], D.financiamientos, {clave:IDENT.fin});
+
+  const mapaPago = {};
+  r.otros += unirLista(B.pagos = B.pagos||[], D.pagos, {clave:porNom, mapa:mapaPago});
+  B.pagosHechos = B.pagosHechos || {};
+  Object.entries(D.pagosHechos||{}).forEach(([ym, o])=>{
+    B.pagosHechos[ym] = B.pagosHechos[ym] || {};
+    Object.entries(o||{}).forEach(([pid, h])=>{
+      const np = mapaPago[pid] || pid;
+      if(!B.pagosHechos[ym][np]){ const hh = Object.assign({}, h); if(hh.movId && mapaMov[hh.movId]) hh.movId = mapaMov[hh.movId]; B.pagosHechos[ym][np] = hh; }
+    });
+  });
+  B.balHist = B.balHist || {};
+  Object.entries(D.balHist||{}).forEach(([ym, f])=>{ if(!B.balHist[ym]) B.balHist[ym] = f; });
+
+  const RP = D.reparto || {};
+  B.reparto = B.reparto || {nombre:"", fecha:"", monto:0, prestamos:[]};
+  ["nombre","fecha","monto"].forEach(k=>{ if(!B.reparto[k] && RP[k]) B.reparto[k] = RP[k]; });
+  r.otros += unirLista(B.reparto.prestamos = B.reparto.prestamos||[], RP.prestamos, {clave:porNom});
+
+  if(D.maiz){
+    const M = B.maiz = B.maiz || {activa:"", cosechas:[], cats:MZCATS.slice(), gastos:[], ventas:[], deudas:[]};
+    ["cosechas","gastos","ventas","deudas"].forEach(k=>{ M[k] = M[k]||[]; });
+    M.cats = M.cats || MZCATS.slice();
+    (D.maiz.cats||[]).forEach(c=>{ if(!M.cats.includes(c)) M.cats.push(c); });
+    const mapaCos = {};
+    r.otros += unirLista(M.cosechas, D.maiz.cosechas, {clave:porNom, mapa:mapaCos});
+    const prep = x=>{ if(x.cos && mapaCos[x.cos]) x.cos = mapaCos[x.cos]; return x; };
+    ["gastos","ventas","deudas"].forEach(k=>{ r.otros += unirLista(M[k], D.maiz[k], {prep, clave:IDENT["mz_"+k]}); });
+    if(!M.activa && D.maiz.activa) M.activa = mapaCos[D.maiz.activa] || D.maiz.activa;
+  }
+  Object.keys(D).forEach(k=>{ if(!(k in B)) B[k] = JSON.parse(JSON.stringify(D[k])); });
+  return r;
+}
+
+
+$("#combFile").addEventListener("change", async e=>{
+  const files = [...e.target.files]; e.target.value = "";
+  if(!files.length || !S) return;
+  $("#combRes").innerHTML = '<div class="nubest sync"><span class="dot"></span><div>Revisando respaldos…</div></div>';
+  const items = [];
+  for(const f of files){
+    let j = null; try{ j = JSON.parse(await f.text()); }catch(err){}
+    const it = {nombre:f.name, j, d:null, estado:"pend"};
+    if(!j || !(j.ct || j.movimientos)) it.estado = "malo";
+    else if(!j.ct){ it.d = j; it.estado = "ok"; }
+    else if(CKEY && CSALT && j.salt === b64(CSALT)){
+      try{ const pt = await SUB.decrypt({name:"AES-GCM", iv:unb64(j.iv)}, CKEY, unb64(j.ct)); it.d = JSON.parse(DEC.decode(pt)); it.estado = "ok"; }catch(err){}
+    }
+    items.push(it);
+  }
+  pintarComb(items, "");
+});
+
+function pintarComb(items, msg){
+  const box = $("#combRes");
+  const ok = items.filter(i=>i.estado==="ok").length, pend = items.filter(i=>i.estado==="pend").length;
+  const icono = {ok:"✅", pend:"❌", malo:"⚠️"};
+  box.innerHTML = `<div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px">
+    <div style="font-weight:600;margin-bottom:6px">${ok} de ${items.length} respaldos abiertos</div>
+    <div style="font-size:13px;line-height:1.8">${items.map(i=>`<div>${icono[i.estado]} ${esc(i.nombre)}${
+      i.estado==="pend" ? ' <span class="note">— falta su contraseña</span>' : i.estado==="malo" ? ' <span class="note">— no es un respaldo</span>' : ""}</div>`).join("")}</div>
+    ${pend ? `<label style="margin-top:10px;display:block">Contraseña para probar en los ❌</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="password" id="combPass" autocomplete="off" style="flex:1" placeholder="Una contraseña que hayas usado en la app">
+        <button class="btn sm" id="combProbar">Probar</button>
+      </div>
+      <div class="note" style="margin-top:4px">Se prueba en todos los ❌ a la vez. Puedes probar varias, una tras otra (las viejas también).</div>` : ""}
+    ${msg ? `<div style="margin-top:8px;font-size:13px">${msg}</div>` : ""}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn" id="combOk" ${ok ? "" : "disabled"}>Combinar ${ok} ${ok===1 ? "respaldo" : "respaldos"} ✅</button>
+      <button class="btn ghost sm" id="combX">Cancelar</button>
+    </div>
+    ${ok && pend ? '<div class="note" style="margin-top:6px">Los ❌ se pueden combinar después, cuando recuerdes su contraseña.</div>' : ""}
+  </div>`;
+  const inp = $("#combPass"), bp = $("#combProbar");
+  if(inp){
+    inp.focus();
+    const probar = async ()=>{
+      const pass = inp.value; if(!pass) return;
+      inp.value = ""; bp.disabled = true; bp.textContent = "Probando…";
+      let n = 0;
+      for(const it of items.filter(i=>i.estado==="pend")){
+        try{ it.d = (await decryptBlob(it.j, pass)).data; it.estado = "ok"; n++; }catch(err){}
+      }
+      pintarComb(items, n ? `✅ Esa contraseña abrió ${n} ${n===1 ? "archivo" : "archivos"}.`
+                          : "❌ Esa contraseña no abre ninguno de los que faltan. Prueba otra que hayas usado antes.");
+    };
+    bp.addEventListener("click", probar);
+    inp.addEventListener("keydown", ev=>{ if(ev.key==="Enter") probar(); });
+  }
+  $("#combX").addEventListener("click", ()=>{ box.innerHTML = ""; });
+  $("#combOk").addEventListener("click", ()=>{
+    const copias = [];
+    if(!esMuestra(S)) copias.push({nombre:"lo que ya había en esta app", d: JSON.parse(JSON.stringify(S))});
+    items.filter(i=>i.estado==="ok").forEach(i=>copias.push({nombre:i.nombre, d:i.d}));
+    const saltados = items.filter(i=>i.estado!=="ok").map(i=>i.nombre + (i.estado==="pend" ? " (sin contraseña)" : " (no es un respaldo)"));
+    combinarAhora(copias, saltados);
+  });
+}
+
+function combinarAhora(copias, saltados){
+  const box = $("#combRes");
+  copias.sort((a,b)=>pesoDatos(b.d)-pesoDatos(a.d));
+  const antes = localStorage.getItem(KEY);
+  if(antes) localStorage.setItem(PREVIO, antes);
+  const movAntes = S.movimientos.length;
+  const B = Object.assign(seed(), JSON.parse(JSON.stringify(copias[0].d)));
+  const tot = {movs:0, cuentas:0, deudas:0, otros:0};
+  copias.slice(1).forEach(c=>{ const r = combinarDatos(B, c.d); Object.keys(tot).forEach(k=>tot[k] += r[k]); });
+  S = B; recalcUSD(); save(); renderAll();
+  box.innerHTML = `<div class="nubest ok"><span class="dot"></span><div>
+    <b>Listo: se combinaron ${copias.length} ${copias.length===1?"copia":"copias"}.</b><br>
+    Base (la más completa): ${esc(copias[0].nombre)}<br>
+    Se sumaron ${tot.movs} movimientos, ${tot.cuentas} cuentas, ${tot.deudas} tarjetas y ${tot.otros} registros más.<br>
+    Ahora tienes <b>${S.movimientos.length}</b> movimientos (antes ${movAntes}).
+    ${saltados.length ? "<br>No se usaron: " + saltados.map(esc).join(", ") : ""}
+    <br><span class="note">Los saldos de cuentas y tarjetas con el mismo nombre se tomaron de la copia base. Revisa y borra lo que sobre.</span>
+    </div></div>
+    ${antes ? '<button class="btn ghost sm" id="combUndo">Deshacer la combinación</button>' : ""}`;
+  const u = $("#combUndo");
+  if(u) u.addEventListener("click", async ()=>{
+    if(!confirm("¿Volver a como estaba antes de combinar?")) return;
+    try{
+      const blob = JSON.parse(localStorage.getItem(PREVIO));
+      const pt = await SUB.decrypt({name:"AES-GCM", iv:unb64(blob.iv)}, CKEY, unb64(blob.ct));
+      S = Object.assign(seed(), JSON.parse(DEC.decode(pt))); save(); renderAll();
+      box.innerHTML = '<div class="nubest ok"><span class="dot"></span><div>Combinación deshecha.</div></div>';
+    }catch(err){ toast("No se pudo deshacer"); }
+  });
+  toast("Respaldos combinados");
+}
+
+/* ================= QUITAR REPETIDOS ================= */
+function listasDup(){
+  const mz = S.maiz || {}, rp = S.reparto || {};
+  const f = v => (Number(v)||0) ? fmt(v) : "";
+  return [
+    {t:"Movimiento", a:S.movimientos, k:IDENT.mov, e:m=>`${m.fecha} · ${m.desc||m.cat} · ${fmt(m.monto)}`, tipo:"mov"},
+    {t:"Cuenta", a:S.cuentas, k:IDENT.nom, e:x=>x.nom, tipo:"cuenta"},
+    {t:"Tarjeta / deuda", a:S.deudas, k:IDENT.nom, e:x=>x.nom, tipo:"deuda"},
+    {t:"Meta", a:S.metas, k:IDENT.nom, e:x=>x.nom},
+    {t:"Pago mensual", a:S.pagos, k:IDENT.nom, e:x=>x.nom, tipo:"pago"},
+    {t:"Financiamiento", a:S.financiamientos, k:IDENT.fin, e:x=>`${x.persona} · ${x.concepto||""} · ${fmt(x.monto)}`},
+    {t:"Préstamo (reparto)", a:rp.prestamos, k:IDENT.nom, e:x=>`${x.nom} · ${f(x.saldo)}`},
+    {t:"Cosecha", a:mz.cosechas, k:IDENT.nom, e:x=>x.nom, tipo:"cosecha"},
+    {t:"Gasto maíz", a:mz.gastos, k:IDENT.mz_gastos, e:x=>`${x.fecha} · ${x.desc||x.cat} · ${fmt(x.monto)}`},
+    {t:"Venta maíz", a:mz.ventas, k:IDENT.mz_ventas, e:x=>`${x.fecha} · ${x.qq} qq · ${fmt(x.monto)}`},
+    {t:"Deuda maíz", a:mz.deudas, k:IDENT.mz_deudas, e:x=>`${x.fecha} · ${x.persona||""} · ${x.concepto||""} · ${fmt(x.monto)}`}
+  ].filter(L=>Array.isArray(L.a));
+}
+function buscarRepetidos(){
+  const usadosPago = new Set();
+  Object.values(S.pagosHechos||{}).forEach(o=>Object.values(o||{}).forEach(h=>{ if(h && h.movId) usadosPago.add(h.movId); }));
+  const grupos = [];
+  listasDup().forEach(L=>{
+    const m = new Map();
+    L.a.forEach(x=>{ const k = L.k(x); if(!k) return; if(!m.has(k)) m.set(k, []); m.get(k).push(x); });
+    m.forEach(arr=>{
+      if(arr.length < 2) return;
+      let keep = arr[0];
+      arr.forEach(x=>{
+        const sx = avance(x) + (usadosPago.has(x.id) ? 0.5 : 0), sk = avance(keep) + (usadosPago.has(keep.id) ? 0.5 : 0);
+        if(sx > sk) keep = x;
+      });
+      grupos.push({L, keep, quitar: arr.filter(x=>x!==keep)});
+    });
+  });
+  return grupos;
+}
+function aplicarRepetidos(grupos){
+  const mapa = {};   /* id quitado -> id que se queda */
+  grupos.forEach(g=>{
+    const fuera = new Set(g.quitar.map(x=>x.id));
+    g.quitar.forEach(x=>{ mapa[x.id] = g.keep.id; });
+    for(let i = g.L.a.length-1; i >= 0; i--) if(fuera.has(g.L.a[i].id)) g.L.a.splice(i, 1);
+  });
+  /* arreglar referencias */
+  Object.values(S.pagosHechos||{}).forEach(o=>{
+    Object.keys(o).forEach(pid=>{
+      const h = o[pid];
+      if(h && h.movId && mapa[h.movId]) h.movId = mapa[h.movId];
+      if(mapa[pid]){ if(!o[mapa[pid]]) o[mapa[pid]] = h; delete o[pid]; }
+    });
+  });
+  Object.values(S.balHist||{}).forEach(f=>{
+    ["cuentas","deudas"].forEach(k=>{
+      const o = f[k]; if(!o) return;
+      Object.keys(o).forEach(id=>{ if(mapa[id]){ if(!o[mapa[id]]) o[mapa[id]] = o[id]; delete o[id]; } });
+    });
+  });
+  const mz = S.maiz;
+  if(mz){
+    ["gastos","ventas","deudas"].forEach(k=>(mz[k]||[]).forEach(x=>{ if(mapa[x.cos]) x.cos = mapa[x.cos]; }));
+    if(mapa[mz.activa]) mz.activa = mapa[mz.activa];
+  }
+}
+$("#dupBuscar").addEventListener("click", ()=>{
+  const box = $("#dupRes");
+  const grupos = buscarRepetidos();
+  if(!grupos.length){
+    box.innerHTML = '<div class="nubest ok"><span class="dot"></span><div>No hay registros repetidos. 👍</div></div>';
+    return;
+  }
+  const sobran = grupos.reduce((a,g)=>a+g.quitar.length, 0);
+  box.innerHTML = `<div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px">
+    <div style="font-weight:600">Encontré ${grupos.length} ${grupos.length===1?"registro repetido":"registros repetidos"} (${sobran} de más)</div>
+    <div class="note" style="margin:4px 0 8px">Desmarca los que de verdad son dos (por ejemplo, dos compras iguales el mismo día).
+    De cada uno se queda una sola vez, la versión más al día (con más abonos o pagos).</div>
+    <div style="font-size:13px;line-height:1.5;max-height:340px;overflow:auto">${grupos.map((g,i)=>`
+      <label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--line);font-weight:400;cursor:pointer">
+        <input type="checkbox" data-dup="${i}" checked style="width:auto;margin-top:3px">
+        <span><b>${esc(g.L.t)}:</b> ${esc(g.L.e(g.keep))} <span class="note">— aparece ${g.quitar.length+1} veces</span></span>
+      </label>`).join("")}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn" id="dupOk">Quitar los marcados</button>
+      <button class="btn ghost sm" id="dupX">Cancelar</button>
+    </div></div>`;
+  $("#dupX").addEventListener("click", ()=>{ box.innerHTML = ""; });
+  $("#dupOk").addEventListener("click", ()=>{
+    const elegidos = [...box.querySelectorAll("[data-dup]")].filter(c=>c.checked).map(c=>grupos[+c.dataset.dup]);
+    if(!elegidos.length){ toast("No marcaste ninguno"); return; }
+    const antes = localStorage.getItem(KEY);
+    if(antes) localStorage.setItem(PREVIO, antes);
+    const movAntes = S.movimientos.length, n = elegidos.reduce((a,g)=>a+g.quitar.length, 0);
+    aplicarRepetidos(elegidos);
+    recalcUSD(); save(); renderAll();
+    box.innerHTML = `<div class="nubest ok"><span class="dot"></span><div>
+      <b>Listo: se quitaron ${n} ${n===1?"registro repetido":"registros repetidos"}.</b><br>
+      Movimientos: ${movAntes} → ${S.movimientos.length}. Revisa tus saldos en Balance.</div></div>
+      ${antes ? '<button class="btn ghost sm" id="dupUndo">Deshacer</button>' : ""}`;
+    const u = $("#dupUndo");
+    if(u) u.addEventListener("click", async ()=>{
+      if(!confirm("¿Volver a como estaba antes de quitar los repetidos?")) return;
+      try{
+        const blob = JSON.parse(localStorage.getItem(PREVIO));
+        const pt = await SUB.decrypt({name:"AES-GCM", iv:unb64(blob.iv)}, CKEY, unb64(blob.ct));
+        S = Object.assign(seed(), JSON.parse(DEC.decode(pt))); save(); renderAll();
+        box.innerHTML = '<div class="nubest ok"><span class="dot"></span><div>Listo, quedó como antes.</div></div>';
+      }catch(err){ toast("No se pudo deshacer"); }
+    });
+    toast("Repetidos quitados");
+  });
+});
+
+/* ================= UNIR TARJETAS / CUENTAS REPETIDAS (con otro nombre) ================= */
+const saldoTxt = x => x.moneda==="USD" ? `${fmtUSD(x.usd)} <span class="note">(= ${fmt(x.saldo)})</span>` : fmt(x.saldo);
+function gruposMismoSaldo(lista){
+  const m = new Map();
+  lista.forEach(x=>{
+    const v = x.moneda==="USD" ? "U"+nM(x.usd) : "L"+nM(x.saldo);
+    if(v==="U0" || v==="L0") return;
+    if(!m.has(v)) m.set(v, []); m.get(v).push(x);
+  });
+  return [...m.values()].filter(a=>a.length>1)
+    .map(a=>({items:a, keep:a.reduce((b,x)=>String(x.nom||"").length > String(b.nom||"").length ? x : b, a[0])}));
+}
+function unirRegistros(tipo, uniones){
+  const mapa = {}, nombre = {};
+  uniones.forEach(u=>u.quitar.forEach(x=>{ mapa[x.id] = u.keep.id; nombre[u.keep.id] = u.keep.nom; }));
+  S[tipo] = S[tipo].filter(x=>!mapa[x.id]);
+  Object.values(S.balHist||{}).forEach(f=>{
+    const o = f[tipo]; if(!o) return;
+    Object.keys(o).forEach(id=>{
+      if(!mapa[id]) return;
+      const k = mapa[id];
+      if(!o[k]) o[k] = Object.assign({}, o[id], {nom:nombre[k]});
+      delete o[id];
+    });
+  });
+}
+function pintarUnir(tipo){
+  const box = $("#unir_"+tipo), lista = S[tipo];
+  const cosa = tipo==="deudas" ? "tarjetas" : "cuentas";
+  const grupos = gruposMismoSaldo(lista);
+  box.innerHTML = `<div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px">
+    ${grupos.length ? `<div style="font-weight:600">Estas ${cosa} tienen el mismo saldo: parecen la misma con otro nombre</div>
+      <div class="note" style="margin:2px 0 8px">Marca con ● el nombre que quieres dejar. Quita la ✓ de "Unir" si de verdad son distintas.</div>
+      ${grupos.map((g,i)=>`<div style="border-bottom:1px solid var(--line);padding:6px 0;font-size:13px">
+        <label style="display:inline-flex;gap:6px;align-items:center;font-weight:600;margin:0 0 4px;cursor:pointer">
+          <input type="checkbox" data-ug="${i}" checked style="width:auto"> Unir · ${saldoTxt(g.items[0])}</label>
+        ${g.items.map(x=>`<label style="display:flex;gap:8px;align-items:center;font-weight:400;margin:2px 0 2px 22px;cursor:pointer">
+          <input type="radio" name="ug${i}" value="${x.id}" ${x===g.keep?"checked":""} style="width:auto"> ${esc(x.nom)}</label>`).join("")}
+      </div>`).join("")}`
+    : `<div style="font-weight:600">No hay ${cosa} con el mismo saldo</div>`}
+    <details style="margin-top:10px" ${grupos.length?"":"open"}>
+      <summary style="cursor:pointer;font-size:13px">Unir otras ${cosa} a mano (las que sabes que son la misma)</summary>
+      <div class="note" style="margin:6px 0">Marca ✓ las que son la misma ${tipo==="deudas"?"tarjeta":"cuenta"} y ● la que se queda (con su nombre y su saldo).</div>
+      ${lista.map(x=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0">
+        <input type="checkbox" data-um="${x.id}" style="width:auto">
+        <span style="flex:1">${esc(x.nom)} · ${saldoTxt(x)}</span>
+        <label style="display:inline-flex;gap:4px;align-items:center;margin:0;font-weight:400;cursor:pointer"><input type="radio" name="umKeep" value="${x.id}" style="width:auto"> se queda</label>
+      </div>`).join("")}
+    </details>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn" id="unirOk_${tipo}">Unir</button>
+      <button class="btn ghost sm" id="unirX_${tipo}">Cancelar</button>
+    </div></div>`;
+  $("#unirX_"+tipo).addEventListener("click", ()=>{ box.innerHTML = ""; });
+  $("#unirOk_"+tipo).addEventListener("click", ()=>{
+    const porId = Object.fromEntries(lista.map(x=>[x.id, x]));
+    const usados = new Set(), uniones = [];
+    grupos.forEach((g,i)=>{
+      if(!box.querySelector(`[data-ug="${i}"]`).checked) return;
+      const r = box.querySelector(`input[name="ug${i}"]:checked`);
+      const keep = r ? porId[r.value] : g.keep;
+      const quitar = g.items.filter(x=>x!==keep && !usados.has(x.id));
+      if(!quitar.length) return;
+      [keep, ...quitar].forEach(x=>usados.add(x.id)); uniones.push({keep, quitar});
+    });
+    const marc = [...box.querySelectorAll("[data-um]")].filter(c=>c.checked).map(c=>porId[c.dataset.um]);
+    if(marc.length === 1){ toast("Para unir a mano marca al menos 2"); return; }
+    if(marc.length > 1){
+      const r = box.querySelector('input[name="umKeep"]:checked');
+      const keep = (r && marc.find(x=>x.id===r.value)) || marc[0];
+      const quitar = marc.filter(x=>x!==keep && !usados.has(x.id));
+      if(quitar.length) uniones.push({keep, quitar});
+    }
+    if(!uniones.length){ toast("No hay nada marcado para unir"); return; }
+    const txt = uniones.map(u=>`• Queda "${u.keep.nom}" — se quita: ${u.quitar.map(x=>'"'+x.nom+'"').join(", ")}`).join("\n");
+    if(!confirm(`¿Unir así?\n\n${txt}\n\nSe queda el saldo de la que dejas. Podrás deshacerlo.`)) return;
+    const antes = localStorage.getItem(KEY);
+    if(antes) localStorage.setItem(PREVIO, antes);
+    const n = uniones.reduce((a,u)=>a+u.quitar.length, 0);
+    unirRegistros(tipo, uniones);
+    recalcUSD(); save(); renderAll();
+    box.innerHTML = `<div class="nubest ok"><span class="dot"></span><div><b>Listo: se quitaron ${n} ${cosa} repetidas.</b>
+      Revisa los saldos y corrige el que no esté al día.</div></div>
+      ${antes ? `<button class="btn ghost sm" id="unirUndo_${tipo}">Deshacer</button>` : ""}`;
+    const u = $("#unirUndo_"+tipo);
+    if(u) u.addEventListener("click", async ()=>{
+      if(!confirm("¿Volver a como estaba antes de unir?")) return;
+      try{
+        const blob = JSON.parse(localStorage.getItem(PREVIO));
+        const pt = await SUB.decrypt({name:"AES-GCM", iv:unb64(blob.iv)}, CKEY, unb64(blob.ct));
+        S = Object.assign(seed(), JSON.parse(DEC.decode(pt))); save(); renderAll();
+        box.innerHTML = '<div class="nubest ok"><span class="dot"></span><div>Listo, quedó como antes.</div></div>';
+      }catch(err){ toast("No se pudo deshacer"); }
+    });
+    toast("Listo");
+  });
+}
+document.querySelectorAll("[data-unir]").forEach(b=>b.addEventListener("click", ()=>pintarUnir(b.dataset.unir)));
+
 /* ================= PANTALLA DE BLOQUEO ================= */
 const gate=$("#gate");
 function showGate(modo){
@@ -3456,6 +3903,8 @@ mzPrevVenta();
 
 /* ---------- arranque ---------- */
 (function boot(){
+  if(location.protocol==="file:" && /\/(Temp|Tmp)\/|\.zip[\/.]|Temporary/i.test(decodeURIComponent(location.pathname)))
+    $("#zipAviso").style.display = "block";
   if(!SUB){ showGate("nocrypto"); return; }
   /* datos de antes de la nube: les pongo fecha para poder compararlos */
   if(localStorage.getItem(KEY) && !localStorage.getItem(KEY+"_ts")) marcarCambio();
