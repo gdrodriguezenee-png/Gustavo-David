@@ -3049,64 +3049,82 @@ function renderTarjPagos(){
     ? `<div class="note" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
          Este mes llevas <b style="color:var(--ok)">${fmt(totalMes)}</b> abonados a tarjetas.</div>` : "");
 
-  /* abrir o cerrar el formulario */
-  $$("#tpLista [data-tpago], #gridDeu [data-tpago]").forEach(b=>b.addEventListener("click",e=>{
-    e.stopPropagation();
-    TP_ABIERTO = (TP_ABIERTO===b.dataset.tpago) ? "" : b.dataset.tpago;
+  /* la vista previa se repinta al redibujar, sin volver a enganchar eventos */
+  if(TP_ABIERTO && act && act.dataset && act.dataset.tpm===TP_ABIERTO) tpPrev(TP_ABIERTO);
+}
+
+/* cuánto quedaría de saldo tras el abono */
+function tpPrev(tid){
+  const t=S.deudas.find(x=>x.id===tid); if(!t) return;
+  const usd=t.moneda==="USD";
+  const el=$(`[data-tpprev="${tid}"]`); if(!el) return;
+  const m=parseL(($(`[data-tpm="${tid}"]`)||{}).value||"");
+  const actual = usd?Number(t.usd||0):Number(t.saldo||0);
+  if(!(m>0)){ el.textContent="Escribe cuánto vas a abonar."; return; }
+  const queda = r2(Math.max(0, actual-m));
+  el.innerHTML = (m>actual
+    ? `⚠️ El pago (${usd?fmtUSD(m):fmt(m)}) es mayor que el saldo (${usd?fmtUSD(actual):fmt(actual)}). La tarjeta quedará en cero.`
+    : `Después del pago la tarjeta queda en <b>${usd?fmtUSD(queda):fmt(queda)}</b>`)
+    + (usd?` · equivale a ${fmt(r2(m*tasaUSD()))}`:"");
+}
+
+function tpGuardar(tid){
+  const t=S.deudas.find(x=>x.id===tid); if(!t) return;
+  const m = parseL(($(`[data-tpm="${tid}"]`)||{}).value||"");
+  const f = ($(`[data-tpf="${tid}"]`)||{}).value || hoyISO();
+  const c = ($(`[data-tpc="${tid}"]`)||{}).value || "";
+  const g = !!($(`[data-tpg="${tid}"]`)||{}).checked;
+  if(!(m>0)){ toast("Escribe un monto mayor a 0"); const i=$(`[data-tpm="${tid}"]`); if(i) i.focus(); return; }
+  const cta = c ? S.cuentas.find(x=>x.id===c) : null;
+  const montoL = r2(t.moneda==="USD" ? m*tasaUSD() : m);
+  if(cta && Number(cta.saldo||0) < montoL &&
+     !confirm("En "+cta.nom+" solo hay "+fmt(cta.saldo)+" y el pago es de "+fmt(montoL)+
+              ".\n\nLa cuenta quedará en negativo. ¿Continuar?")) return;
+  tpRegistrar(tid, m, f, c, g);
+  TP_ABIERTO = "";
+  save(); renderAll();
+  toast("Pago registrado. Saldo actualizado.");
+}
+
+/* Un solo juego de eventos para toda la sección, por delegación.
+   Antes se enganchaban dentro del render: los botones de las tarjetas no se
+   vuelven a crear, así que acumulaban un listener por cada redibujado y el
+   clic abría y cerraba el formulario en el mismo toque. */
+document.addEventListener("click", e=>{
+  const ab = e.target.closest("[data-tpago]");
+  if(ab){
+    e.preventDefault(); e.stopPropagation();
+    TP_ABIERTO = (TP_ABIERTO===ab.dataset.tpago) ? "" : ab.dataset.tpago;
     renderTarjPagos();
     if(TP_ABIERTO){
       const i=$(`[data-tpm="${TP_ABIERTO}"]`);
-      if(i){ i.focus(); i.closest(".tpcard").scrollIntoView({behavior:"smooth",block:"center"}); }
+      if(i){ i.focus(); const c=i.closest(".tpcard");
+        if(c && c.scrollIntoView) c.scrollIntoView({behavior:"smooth",block:"center"}); }
     }
-  }));
+    return;
+  }
+  const ok = e.target.closest("[data-tpok]");
+  if(ok){ e.preventDefault(); e.stopPropagation(); tpGuardar(ok.dataset.tpok); return; }
 
-  /* vista previa del saldo que queda */
-  const prev = tid=>{
-    const t=S.deudas.find(x=>x.id===tid); if(!t) return;
-    const usd=t.moneda==="USD";
-    const m=parseL(($(`[data-tpm="${tid}"]`)||{}).value||"");
-    const actual = usd?Number(t.usd||0):Number(t.saldo||0);
-    const el=$(`[data-tpprev="${tid}"]`); if(!el) return;
-    if(!(m>0)){ el.textContent="Escribe cuánto vas a abonar."; return; }
-    const queda = r2(Math.max(0, actual-m));
-    el.innerHTML = (m>actual
-      ? `⚠️ El pago (${usd?fmtUSD(m):fmt(m)}) es mayor que el saldo (${usd?fmtUSD(actual):fmt(actual)}). La tarjeta quedará en cero.`
-      : `Después del pago la tarjeta queda en <b>${usd?fmtUSD(queda):fmt(queda)}</b>`)
-      + (usd?` · equivale a ${fmt(r2(m*tasaUSD()))}`:"");
-  };
-  $$("#tpLista [data-tpm]").forEach(i=>{
-    i.addEventListener("input",()=>prev(i.dataset.tpm));
-    if(i.dataset.tpm===TP_ABIERTO && act!==i) prev(i.dataset.tpm);
-  });
-
-  /* guardar */
-  $$("#tpLista [data-tpok]").forEach(b=>b.addEventListener("click",()=>{
-    const tid=b.dataset.tpok, t=S.deudas.find(x=>x.id===tid); if(!t) return;
-    const m = parseL(($(`[data-tpm="${tid}"]`)||{}).value||"");
-    const f = ($(`[data-tpf="${tid}"]`)||{}).value || hoyISO();
-    const c = ($(`[data-tpc="${tid}"]`)||{}).value || "";
-    const g = !!($(`[data-tpg="${tid}"]`)||{}).checked;
-    if(!(m>0)){ toast("Escribe un monto mayor a 0"); return; }
-    const cta = c ? S.cuentas.find(x=>x.id===c) : null;
-    const montoL = r2(t.moneda==="USD" ? m*tasaUSD() : m);
-    if(cta && Number(cta.saldo||0) < montoL &&
-       !confirm("En "+cta.nom+" solo hay "+fmt(cta.saldo)+" y el pago es de "+fmt(montoL)+
-                ".\n\nLa cuenta quedará en negativo. ¿Continuar?")) return;
-    tpRegistrar(tid, m, f, c, g);
-    TP_ABIERTO = "";
-    save(); renderAll();
-    toast("Pago registrado. Saldo actualizado.");
-  }));
-
-  /* deshacer */
-  $$("#tpLista [data-tpdel]").forEach(b=>b.addEventListener("click",()=>{
-    const p = tpS().find(x=>x.id===b.dataset.tpdel); if(!p) return;
+  const del = e.target.closest("[data-tpdel]");
+  if(del){
+    e.preventDefault(); e.stopPropagation();
+    const p = tpS().find(x=>x.id===del.dataset.tpdel); if(!p) return;
     if(!confirm("¿Deshacer este pago de "+fmt(p.monto)+"?\n\nSe devuelve el saldo a la tarjeta"
       +(p.cuentaNom?" y a "+p.cuentaNom:"")+(p.movId?", y se borra el gasto del mes":"")+".")) return;
-    tpBorrar(b.dataset.tpdel);
+    tpBorrar(del.dataset.tpdel);
     save(); renderAll(); toast("Pago deshecho");
-  }));
-}
+  }
+});
+document.addEventListener("input", e=>{
+  const i = e.target.closest("[data-tpm]");
+  if(i) tpPrev(i.dataset.tpm);
+});
+document.addEventListener("keydown", e=>{
+  if(e.key!=="Enter") return;
+  const i = e.target.closest("[data-tpm]");
+  if(i){ e.preventDefault(); tpGuardar(i.dataset.tpm); }
+});
 
 /* ================= INSTALAR COMO APP (PWA) ================= */
 let PWA_PROMPT = null;
