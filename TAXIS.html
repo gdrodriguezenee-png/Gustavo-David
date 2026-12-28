@@ -376,7 +376,7 @@
     </div>
   </section>
 
-  <footer>🚕 Finanzas Taxi · app local, sin conexión · tus datos y fotos nunca salen de tu equipo · v28-dic</footer>
+  <footer>🚕 Finanzas Taxi · app local, sin conexión · tus datos y fotos nunca salen de tu equipo · v28-dic-b</footer>
 </div>
 
 <div class="overlay" id="overlay" onclick="this.classList.remove('show')"><img id="overlay-img" src="" alt=""></div>
@@ -1038,9 +1038,22 @@ function pagarGasto(id){
   if(!confirm('¿Ya le pagaste '+money(t.amount)+' a '+(t.acreedor||'—')+'?')) return;
   t.debe=false; t.pagado=todayISO(); save(); renderAll();
 }
+/* Pasa las deudas a la app Android para el aviso diario de las 7:00 a. m. */
+function avisarApp(d){
+  if(!(window.TaxiApp && TaxiApp.setDeudas)) return;
+  const pq={}; d.forEach(t=>{ pq[t.acreedor]=(pq[t.acreedor]||0)+t.amount; });
+  const json=JSON.stringify({ n:d.length, total:money(d.reduce((s,t)=>s+t.amount,0)),
+    porQuien:Object.entries(pq).sort((a,b)=>b[1]-a[1]).map(([q,v])=>q+': '+money(v)),
+    detalle:d.map(t=>money(t.amount)+' a '+t.acreedor+' — '+t.cat+(t.veh?' · '+t.veh:'')+(t.vence?' · pagar el '+fmtDate(t.vence):'')) });
+  try{ TaxiApp.setDeudas(json); }catch(e){}
+}
+function probarAviso(){
+  let ok=false; try{ ok=TaxiApp.probarAviso(); }catch(e){}
+  if(!ok) alert('No se pudo mostrar el aviso. Activa las notificaciones: Ajustes → Aplicaciones → Taxis → Notificaciones.');
+}
 function renderDebeAlert(){
   const el=document.getElementById('debe-alert'); if(!el) return;
-  const d=gastosDebe();
+  const d=gastosDebe(); avisarApp(d);
   if(!d.length){ el.style.display='none'; el.innerHTML=''; return; }
   const tot=d.reduce((s,t)=>s+t.amount,0);
   const porQuien={}; d.forEach(t=>{ porQuien[t.acreedor]=(porQuien[t.acreedor]||0)+t.amount; });
@@ -1052,7 +1065,8 @@ function renderDebeAlert(){
       const atr=debeAtrasado(t), dias=atr?daysBetween(t.vence,todayISO()):0;
       const cuando = t.vence ? (atr?`<span class="atr">ATRASADO ${dias} día${dias===1?'':'s'}</span>`:(t.vence===todayISO()?'<span class="atr">vence HOY</span>':'pagar el '+fmtDate(t.vence))) : 'desde el '+fmtDate(t.date);
       return `<li><span>Le debes <b>${money(t.amount)}</b> a <b>${esc(t.acreedor)}</b> — ${esc(t.cat)}${t.veh?' · '+esc(t.veh):''} · ${cuando}</span><button class="pay" onclick="pagarGasto('${t.id}')">✅ Ya pagué</button></li>`;
-    }).join('')+'</ul>';
+    }).join('')+'</ul>'+
+    (window.TaxiApp&&TaxiApp.probarAviso ? '<div class="mini" style="margin-top:8px">🔔 Te lo recuerdo todos los días a las 7:00 a. m. <button class="btn sm ghost" onclick="probarAviso()">Probar aviso</button></div>' : '');
 }
 function renderAll(){ renderTarifas(); render(); renderMaint(); renderOilAlert(); renderNotas(); renderDebeAlert(); }
 
