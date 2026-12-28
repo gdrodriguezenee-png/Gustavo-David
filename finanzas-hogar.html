@@ -2,8 +2,14 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Finanzas del Hogar</title>
+<meta name="theme-color" content="#0d131c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Finanzas">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230d131c'/%3E%3Ctext x='90' y='122' font-size='96' text-anchor='middle'%3E%F0%9F%92%B0%3C/text%3E%3C/svg%3E">
 <style>
   :root{
     color-scheme:dark;
@@ -118,6 +124,40 @@
   .iconbtn{background:none;border:none;cursor:pointer;color:var(--muted);font-size:15px;padding:4px 6px;border-radius:6px}
   .iconbtn:hover{background:var(--soft2);color:var(--bad)}
   .note{font-size:12.5px;color:var(--muted);line-height:1.55}
+  /* ----- pagos a tarjetas ----- */
+  .ccard .btnpagar{width:100%;margin-top:10px;background:rgba(255,255,255,.14);color:#fff;
+    border:1px solid rgba(255,255,255,.22);border-radius:9px;padding:8px;font-size:12.5px;
+    font-weight:700;cursor:pointer;font-family:inherit}
+  .ccard .btnpagar:hover{background:rgba(255,255,255,.26)}
+  .tpcard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+  .tph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .tph .tpn{font-weight:650;font-size:13.5px;flex:1;min-width:120px}
+  .tph .tpd{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .tpform{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:11px;
+    margin-top:12px;padding-top:12px;border-top:1px solid var(--line);align-items:end}
+  .tptabla{margin-top:10px;background:rgba(255,255,255,.03);border-radius:9px;padding:2px 10px}
+  .tptabla table{font-size:12.5px}
+  .tptabla td{padding:7px 5px;border-bottom:1px solid var(--line)}
+  .tptabla tr:last-child td{border-bottom:none}
+  /* ----- aviso de pagos pendientes ----- */
+  #avisoWrap{max-width:1180px;margin:0 auto;padding:0 16px}
+  #avisoWrap:empty{display:none}
+  .aviso{margin-top:16px;border-radius:14px;padding:15px 17px;border:1px solid;
+    display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+  .aviso.rojo{background:var(--bad-soft);border-color:#6b2b2b}
+  .aviso.amar{background:#3a2e14;border-color:#6b5420}
+  .aviso.verde{background:var(--ok-soft);border-color:#1f5636}
+  .aviso .ic{font-size:22px;line-height:1.1}
+  .aviso .cuerpo{flex:1;min-width:220px}
+  .aviso .tt{font-weight:700;font-size:14.5px;margin-bottom:3px}
+  .aviso.rojo .tt{color:#ff9b9b} .aviso.amar .tt{color:#ffd080} .aviso.verde .tt{color:#6fdfa4}
+  .aviso .sub{font-size:13px;color:var(--muted);line-height:1.55}
+  .aviso .items{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .aviso .it{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:9px;
+    padding:5px 10px;font-size:12.5px;white-space:nowrap}
+  .aviso .it b{font-variant-numeric:tabular-nums}
+  .aviso .it.v{border-color:#6b2b2b;color:#ff9b9b}
+  .aviso .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#26354b;color:#fff;
     padding:12px 20px;border-radius:11px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
   .toast.show{opacity:1}
@@ -390,12 +430,14 @@
 </header>
 
 <nav>
-  <button class="active" data-tab="resumen">Inicio</button>
-  <button data-tab="patri">Balance</button>
+  <button class="active" data-tab="resumen">Servicios Públicos</button>
+  <button data-tab="patri">Activos y Pasivos</button>
   <button data-tab="fin">Financiamientos</button>
   <button data-tab="reparto">Reparto de dinero</button>
   <button data-tab="maiz">Maíz</button>
 </nav>
+
+<div id="avisoWrap"></div>
 
 <main>
 
@@ -516,6 +558,13 @@
       <div style="margin-top:12px"><button class="btn ghost sm" data-unir="deudas">🔗 Unir tarjetas repetidas</button></div>
       <div id="unir_deudas"></div>
       <p class="note" id="deuNota" style="margin:14px 0 0"></p>
+
+      <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">
+        <div style="font-weight:650;font-size:13.5px;margin-bottom:4px">💸 Pagos hechos a las tarjetas</div>
+        <p class="note" style="margin:0 0 12px">Cada pago baja el saldo de la tarjeta. Si marcas la casilla,
+        también se descuenta de la cuenta y queda como gasto del mes.</p>
+        <div id="tpLista"></div>
+      </div>
     </div>
   </div>
 
@@ -597,7 +646,7 @@
     <div id="fLista"></div>
   </div>
 
-  <p class="note" style="margin-top:14px">Este módulo es independiente: los financiamientos no se suman a tu Balance,
+  <p class="note" style="margin-top:14px">Este módulo es independiente: los financiamientos no se suman a tus Activos y Pasivos,
   ni al patrimonio, ni a los gastos del mes. Si cobras o pagas una cuota y quieres que cuente en tu flujo mensual,
   regístrala aparte como movimiento en Inicio.</p>
 </section>
@@ -667,7 +716,7 @@
 
   <p class="note" style="margin-top:14px">Esta pestaña es independiente: el dinero y los préstamos de aquí no se suman
   a tus ingresos, gastos, tarjetas, patrimonio ni financiamientos. Es un borrador para decidir cómo repartir el dinero.
-  Cuando de verdad lo recibas y pagues, regístralo aparte en <b>Inicio</b> y actualiza los saldos en <b>Balance</b>.</p>
+  Cuando de verdad lo recibas y pagues, regístralo aparte en <b>Servicios Públicos</b> y actualiza los saldos en <b>Activos y Pasivos</b>.</p>
 </section>
 
 <!-- ================= MAÍZ / COSECHAS (módulo aislado) ================= -->
@@ -799,7 +848,7 @@
 <section class="tab" id="tab-ajustes">
   <div class="row" style="justify-content:space-between;margin-bottom:16px">
     <h2 style="margin:0;font-size:17px">Ajustes</h2>
-    <button class="btn ghost sm" id="cfgBack">← Volver a Inicio</button>
+    <button class="btn ghost sm" id="cfgBack">← Volver</button>
   </div>
 
   <div class="grid cols2">
@@ -867,6 +916,37 @@
         <button class="btn" id="pwChange">Cambiar contraseña</button>
         <div class="gatemsg" id="pwMsg"></div>
       </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>📲 Avisos y app en el celular</h2>
+    <p class="note">Dos cosas distintas: los <b>avisos</b> te recuerdan lo que debes pagar, y la <b>instalación</b>
+    pone un ícono en la pantalla de tu celular para abrirla como una app.</p>
+
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+      <div style="font-weight:650;font-size:13.5px;margin-bottom:6px">🔔 Avisos de pagos pendientes</div>
+      <p class="note" id="notiEstado" style="margin:0 0 10px"></p>
+      <div class="row">
+        <button class="btn sm" id="notiOn">Activar avisos</button>
+        <button class="btn ghost sm" id="notiTest">Probar ahora</button>
+      </div>
+      <p class="note" style="margin:10px 0 0">El aviso aparece al abrir la app, una vez al día. Un archivo HTML
+      no puede avisarte con el celular guardado; para eso usa el botón <b>📅 Al calendario</b> de la alerta,
+      que manda los vencimientos a tu calendario y ese sí te suena solo.</p>
+    </div>
+
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+      <div style="font-weight:650;font-size:13.5px;margin-bottom:6px">📱 Instalar en el celular</div>
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn sm" id="pwaInstalar" style="display:none">Instalar app</button>
+        <span class="note" id="pwaEstado"></span>
+      </div>
+      <p class="note" style="margin:0">Si no aparece el botón, instálala a mano:<br>
+      <b>Android (Chrome):</b> menú ⋮ → <i>Instalar aplicación</i> o <i>Agregar a pantalla principal</i>.<br>
+      <b>iPhone (Safari):</b> botón Compartir → <i>Agregar a inicio</i>.<br>
+      Para que funcione bien en el celular, el archivo debe estar en internet (no abierto desde la memoria del
+      teléfono). Si usas el respaldo en la nube, tus datos te siguen entre la computadora y el celular.</p>
     </div>
   </div>
 
@@ -950,6 +1030,7 @@ function seed(){
     ],
     metas:[{id:id(), nom:"Fondo de emergencia", obj:30000, act:0}],
     financiamientos:[],
+    pagosTarjeta:[],
     reparto:{nombre:"", fecha:"", monto:0, prestamos:[]},
     maiz:{
       activa: cos1,
@@ -1033,6 +1114,15 @@ function irA(tab){
 $$("nav button").forEach(b=>b.addEventListener("click",()=>irA(b.dataset.tab)));
 $("#btnCfg").addEventListener("click",()=>irA($("#tab-ajustes").classList.contains("active")?"resumen":"ajustes"));
 $("#cfgBack").addEventListener("click",()=>irA("resumen"));
+$("#notiOn").addEventListener("click",pedirPermisoNoti);
+$("#notiTest").addEventListener("click",()=>notificarPendientes(true));
+$("#pwaInstalar").addEventListener("click",async ()=>{
+  if(!PWA_PROMPT){ toast("Usa el menú del navegador"); return; }
+  PWA_PROMPT.prompt();
+  const r = await PWA_PROMPT.userChoice;
+  PWA_PROMPT = null; renderPwa();
+  toast(r && r.outcome==="accepted" ? "Instalando..." : "Instalación cancelada");
+});
 $$(".goCfg").forEach(a=>a.addEventListener("click",e=>{ e.preventDefault(); irA("ajustes"); }));
 
 /* ---------- selectores ---------- */
@@ -1096,7 +1186,7 @@ function renderNet(){
 
   const ratio = a>0 ? d/a*100 : (d>0?Infinity:0);
   $("#netInfo").innerHTML = a===0 && d===0
-    ? "Agrega tus cuentas y tarjetas en la pestaña Balance."
+    ? "Agrega tus cuentas y tarjetas en la pestaña Activos y Pasivos."
     : (ratio===Infinity
         ? "Tienes deuda registrada pero ningún activo."
         : `Tus tarjetas equivalen al <b>${ratio.toFixed(0)}%</b> de tus activos.` +
@@ -1328,8 +1418,11 @@ function renderPatri(){
           ${pl.toFixed(0)}% usado de ${f(lim)} · disponible ${f(Math.max(0,lim-saldoMon))}`
           : `<button class="addlim" data-ed="deu|${x.id}">＋ Agregar límite</button>`}
       </div>
+      <button class="btnpagar" data-tpago="${x.id}">💸 Registrar pago</button>
     </div>`;}).join("")
     : '<div class="empty">Sin tarjetas registradas.</div>';
+
+  renderTarjPagos();
 
   $("#deuNota").innerHTML = S.deudas.length
     ? `Total en tarjetas: <b>${fmt(d)}</b>. Toca ✎ para cambiar nombre, saldo, moneda o límite. Registra los pagos como gasto en
@@ -2856,7 +2949,362 @@ function renderCats(){
 }
 
 /* ---------- render global ---------- */
-function renderAll(){ refreshSelects(); renderResumen(); renderPagos(); renderMovs(); renderPresu(); renderPatri(); renderFin(); renderReparto(); renderMaiz(); renderCats(); }
+/* ================= PAGOS A LAS TARJETAS ================= */
+let TP_ABIERTO = "";   /* id de la tarjeta con el formulario abierto */
+
+function tpS(){ if(!Array.isArray(S.pagosTarjeta)) S.pagosTarjeta = []; return S.pagosTarjeta; }
+const tpDe = tid => tpS().filter(p=>p.tarjeta===tid)
+  .sort((a,b)=> a.fecha<b.fecha?1 : a.fecha>b.fecha?-1 : 0);
+
+/* registra el pago: baja el saldo y, si se pide, descuenta de la cuenta y lo anota como gasto */
+function tpRegistrar(tid, montoMon, fecha, cuentaId, comoGasto){
+  const t = S.deudas.find(x=>x.id===tid); if(!t) return null;
+  const usd = t.moneda==="USD";
+  const montoL = r2(usd ? montoMon*tasaUSD() : montoMon);
+
+  if(usd){ t.usd = r2(Math.max(0, Number(t.usd||0) - montoMon)); t.saldo = r2(Number(t.usd)*tasaUSD()); }
+  else   { t.saldo = r2(Math.max(0, Number(t.saldo||0) - montoMon)); }
+
+  const cta = cuentaId ? S.cuentas.find(c=>c.id===cuentaId) : null;
+  if(cta) cta.saldo = r2(Number(cta.saldo||0) - montoL);
+
+  let movId = "";
+  if(comoGasto){
+    if(!S.categorias.gasto.includes("Pago de tarjetas")) S.categorias.gasto.push("Pago de tarjetas");
+    const medio = cta ? cta.nom : "Efectivo";
+    if(!S.medios.includes(medio)) S.medios.push(medio);
+    const mov = {id:id(), fecha, tipo:"gasto", cat:"Pago de tarjetas",
+      desc:"Pago a "+t.nom, medio, monto:montoL};
+    S.movimientos.push(mov); movId = mov.id;
+  }
+  const reg = {id:id(), tarjeta:tid, fecha, monto:montoL,
+    montoMon:r2(montoMon), moneda:usd?"USD":"L", cuenta:cta?cta.id:"", cuentaNom:cta?cta.nom:"", movId};
+  tpS().push(reg);
+  return reg;
+}
+
+/* deshacer: devuelve el saldo a la tarjeta y a la cuenta, y borra el gasto */
+function tpBorrar(pid){
+  const p = tpS().find(x=>x.id===pid); if(!p) return;
+  const t = S.deudas.find(x=>x.id===p.tarjeta);
+  if(t){
+    if(t.moneda==="USD"){ t.usd = r2(Number(t.usd||0) + Number(p.montoMon||0)); t.saldo = r2(Number(t.usd)*tasaUSD()); }
+    else t.saldo = r2(Number(t.saldo||0) + Number(p.montoMon||p.monto||0));
+  }
+  const c = p.cuenta ? S.cuentas.find(x=>x.id===p.cuenta) : null;
+  if(c) c.saldo = r2(Number(c.saldo||0) + Number(p.monto||0));
+  if(p.movId) S.movimientos = S.movimientos.filter(m=>m.id!==p.movId);
+  S.pagosTarjeta = tpS().filter(x=>x.id!==pid);
+}
+
+function renderTarjPagos(){
+  const cont = $("#tpLista"); if(!cont) return;
+  const act = document.activeElement;
+
+  if(!S.deudas.length){ cont.innerHTML = '<div class="empty">Agrega una tarjeta para registrar pagos.</div>'; return; }
+
+  const totalMes = r2(tpS().filter(p=>p.fecha.slice(0,7)===hoyISO().slice(0,7))
+    .reduce((a,p)=>a+Number(p.monto||0),0));
+
+  const opcCuentas = '<option value="">Sin descontar de ninguna cuenta</option>' +
+    S.cuentas.map(c=>`<option value="${c.id}">${esc(c.nom)} — ${fmt(c.saldo)}</option>`).join("");
+
+  cont.innerHTML = S.deudas.map(t=>{
+    const usd = t.moneda==="USD";
+    const pagos = tpDe(t.id);
+    const tot = r2(pagos.reduce((a,p)=>a+Number(p.monto||0),0));
+    const abierto = TP_ABIERTO===t.id;
+    return `<div class="tpcard">
+      <div class="tph">
+        <span class="tpn">${esc(t.nom)}</span>
+        <span class="tpd">debe ${usd?fmtUSD(t.usd||0):fmt(t.saldo)}</span>
+        <button class="btn ${abierto?"ghost":""} sm" data-tpago="${t.id}">${abierto?"Cerrar":"💸 Pagar"}</button>
+      </div>
+      ${abierto ? `
+        <div class="tpform">
+          <div><label>Monto del pago ${usd?"(US$)":"(L)"}</label>
+            <input type="text" inputmode="decimal" data-tpm="${t.id}" placeholder="0.00"></div>
+          <div><label>Fecha</label><input type="date" data-tpf="${t.id}" value="${hoyISO()}"></div>
+          <div><label>¿De qué cuenta sale?</label><select data-tpc="${t.id}">${opcCuentas}</select></div>
+          <div style="display:flex;align-items:flex-end">
+            <label class="chk" style="margin:0"><input type="checkbox" data-tpg="${t.id}" checked>
+              Anotarlo como gasto del mes</label></div>
+          <div><button class="btn" data-tpok="${t.id}" style="width:100%">Guardar pago</button></div>
+        </div>
+        <div class="note" data-tpprev="${t.id}" style="margin-top:8px;min-height:17px"></div>` : ""}
+      ${pagos.length ? `
+        <div class="tptabla">
+          <table><tbody>${pagos.slice(0,6).map(p=>`<tr>
+            <td style="white-space:nowrap;color:var(--muted)">${fechaCorta(p.fecha)}</td>
+            <td>${p.cuentaNom ? esc(p.cuentaNom) : '<span style="color:var(--muted)">sin cuenta</span>'}
+                ${p.movId?'<span class="tag">gasto</span>':""}</td>
+            <td class="num" style="font-weight:700;color:var(--ok)">−${p.moneda==="USD"?fmtUSD(p.montoMon):fmt(p.monto)}</td>
+            <td style="text-align:right"><button class="iconbtn" data-tpdel="${p.id}" title="Deshacer este pago">✕</button></td>
+          </tr>`).join("")}</tbody></table>
+          <div class="note" style="margin-top:6px">${pagos.length} pago(s) · ${fmt(tot)} abonado en total${
+            pagos.length>6 ? " · se muestran los 6 más recientes" : ""}</div>
+        </div>` : `<div class="note" style="margin-top:8px">Sin pagos registrados.</div>`}
+    </div>`;
+  }).join("") + (totalMes>0
+    ? `<div class="note" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+         Este mes llevas <b style="color:var(--ok)">${fmt(totalMes)}</b> abonados a tarjetas.</div>` : "");
+
+  /* abrir o cerrar el formulario */
+  $$("#tpLista [data-tpago], #gridDeu [data-tpago]").forEach(b=>b.addEventListener("click",e=>{
+    e.stopPropagation();
+    TP_ABIERTO = (TP_ABIERTO===b.dataset.tpago) ? "" : b.dataset.tpago;
+    renderTarjPagos();
+    if(TP_ABIERTO){
+      const i=$(`[data-tpm="${TP_ABIERTO}"]`);
+      if(i){ i.focus(); i.closest(".tpcard").scrollIntoView({behavior:"smooth",block:"center"}); }
+    }
+  }));
+
+  /* vista previa del saldo que queda */
+  const prev = tid=>{
+    const t=S.deudas.find(x=>x.id===tid); if(!t) return;
+    const usd=t.moneda==="USD";
+    const m=parseL(($(`[data-tpm="${tid}"]`)||{}).value||"");
+    const actual = usd?Number(t.usd||0):Number(t.saldo||0);
+    const el=$(`[data-tpprev="${tid}"]`); if(!el) return;
+    if(!(m>0)){ el.textContent="Escribe cuánto vas a abonar."; return; }
+    const queda = r2(Math.max(0, actual-m));
+    el.innerHTML = (m>actual
+      ? `⚠️ El pago (${usd?fmtUSD(m):fmt(m)}) es mayor que el saldo (${usd?fmtUSD(actual):fmt(actual)}). La tarjeta quedará en cero.`
+      : `Después del pago la tarjeta queda en <b>${usd?fmtUSD(queda):fmt(queda)}</b>`)
+      + (usd?` · equivale a ${fmt(r2(m*tasaUSD()))}`:"");
+  };
+  $$("#tpLista [data-tpm]").forEach(i=>{
+    i.addEventListener("input",()=>prev(i.dataset.tpm));
+    if(i.dataset.tpm===TP_ABIERTO && act!==i) prev(i.dataset.tpm);
+  });
+
+  /* guardar */
+  $$("#tpLista [data-tpok]").forEach(b=>b.addEventListener("click",()=>{
+    const tid=b.dataset.tpok, t=S.deudas.find(x=>x.id===tid); if(!t) return;
+    const m = parseL(($(`[data-tpm="${tid}"]`)||{}).value||"");
+    const f = ($(`[data-tpf="${tid}"]`)||{}).value || hoyISO();
+    const c = ($(`[data-tpc="${tid}"]`)||{}).value || "";
+    const g = !!($(`[data-tpg="${tid}"]`)||{}).checked;
+    if(!(m>0)){ toast("Escribe un monto mayor a 0"); return; }
+    const cta = c ? S.cuentas.find(x=>x.id===c) : null;
+    const montoL = r2(t.moneda==="USD" ? m*tasaUSD() : m);
+    if(cta && Number(cta.saldo||0) < montoL &&
+       !confirm("En "+cta.nom+" solo hay "+fmt(cta.saldo)+" y el pago es de "+fmt(montoL)+
+                ".\n\nLa cuenta quedará en negativo. ¿Continuar?")) return;
+    tpRegistrar(tid, m, f, c, g);
+    TP_ABIERTO = "";
+    save(); renderAll();
+    toast("Pago registrado. Saldo actualizado.");
+  }));
+
+  /* deshacer */
+  $$("#tpLista [data-tpdel]").forEach(b=>b.addEventListener("click",()=>{
+    const p = tpS().find(x=>x.id===b.dataset.tpdel); if(!p) return;
+    if(!confirm("¿Deshacer este pago de "+fmt(p.monto)+"?\n\nSe devuelve el saldo a la tarjeta"
+      +(p.cuentaNom?" y a "+p.cuentaNom:"")+(p.movId?", y se borra el gasto del mes":"")+".")) return;
+    tpBorrar(b.dataset.tpdel);
+    save(); renderAll(); toast("Pago deshecho");
+  }));
+}
+
+/* ================= INSTALAR COMO APP (PWA) ================= */
+let PWA_PROMPT = null;
+(function montarManifiesto(){
+  try{
+    const ico = t => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 "+t+" "+t+
+      "'%3E%3Crect width='"+t+"' height='"+t+"' rx='"+Math.round(t*0.22)+"' fill='%230d131c'/%3E%3Ctext x='"+
+      (t/2)+"' y='"+Math.round(t*0.69)+"' font-size='"+Math.round(t*0.54)+"' text-anchor='middle'%3E%F0%9F%92%B0%3C/text%3E%3C/svg%3E";
+    const man = {name:"Finanzas del Hogar", short_name:"Finanzas",
+      description:"Control de servicios, activos, pasivos y cosechas",
+      start_url:".", scope:".", display:"standalone", orientation:"portrait",
+      background_color:"#0d131c", theme_color:"#0d131c", lang:"es",
+      icons:[{src:ico(192),sizes:"192x192",type:"image/svg+xml",purpose:"any maskable"},
+             {src:ico(512),sizes:"512x512",type:"image/svg+xml",purpose:"any maskable"}]};
+    const l = document.createElement("link");
+    l.rel = "manifest";
+    l.href = URL.createObjectURL(new Blob([JSON.stringify(man)],{type:"application/manifest+json"}));
+    document.head.appendChild(l);
+  }catch(e){}
+})();
+window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); PWA_PROMPT = e; renderPwa(); });
+window.addEventListener("appinstalled", ()=>{ PWA_PROMPT=null; renderPwa(); toast("App instalada"); });
+
+function instalada(){
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone===true;
+}
+function renderPwa(){
+  const b=$("#pwaInstalar"), e=$("#pwaEstado");
+  if(!b||!e) return;
+  if(instalada()){ b.style.display="none"; e.textContent="✅ Ya la estás usando como app instalada."; return; }
+  if(PWA_PROMPT){ b.style.display=""; e.textContent="Tu navegador puede instalarla con un toque."; }
+  else { b.style.display="none";
+    e.textContent = location.protocol==="file:"
+      ? "Abierta desde un archivo local: para instalarla hay que publicarla en internet."
+      : "Usa el menú del navegador para agregarla a la pantalla de inicio."; }
+}
+function renderNoti(){
+  const e=$("#notiEstado"), on=$("#notiOn"), t=$("#notiTest");
+  if(!e) return;
+  const p = ("Notification" in window) ? Notification.permission : "no";
+  const txt = {granted:"✅ Avisos activados en este navegador.",
+               denied:"🚫 Bloqueados. Actívalos desde los permisos del sitio en tu navegador.",
+               default:"Todavía no has dado permiso.",
+               no:"Este navegador no soporta avisos."}[p];
+  e.textContent = txt;
+  on.style.display = (p==="default") ? "" : "none";
+  t.style.display  = (p==="granted") ? "" : "none";
+}
+
+/* ================= AVISO DE PAGOS PENDIENTES ================= */
+/* junta lo vencido de meses anteriores + lo que falta del mes actual */
+function pagosPendientes(){
+  const hoyYm = hoyISO().slice(0,7);
+  const out = [];
+  pagosS().forEach(p=>{
+    if(p.pausado) return;
+    const desde = pagoDesde(p);
+    /* hasta 12 meses atrás, por si quedó algo sin pagar */
+    for(let i=12;i>=0;i--){
+      const ym = ymAdd(hoyYm,-i);
+      if(ym < desde) continue;
+      if(pagoHecho(p,ym)) continue;
+      const est = estadoPago(p,ym);
+      if(est==="pagado" || est==="pendiente" && ym!==hoyYm) continue;
+      const vence = diaVence(ym,p.dia);
+      out.push({p, ym, est, vence, dias:diasPara(vence),
+                monto:Number(p.monto||p.normal||0), nom:p.nom});
+    }
+  });
+  return out.sort((a,b)=> a.vence<b.vence?-1:a.vence>b.vence?1:0);
+}
+
+function renderAviso(){
+  const w = $("#avisoWrap"); if(!w) return;
+  const lista = pagosPendientes();
+  const venc  = lista.filter(x=>x.est==="vencido");
+  const pron  = lista.filter(x=>x.est==="pronto");
+  const pend  = lista.filter(x=>x.est==="pendiente");
+  const total = r2(lista.reduce((a,x)=>a+x.monto,0));
+
+  const permiso = ("Notification" in window) ? Notification.permission : "no";
+  const btnNoti = permiso==="granted"
+    ? `<button class="btn ghost sm" id="avProbar">🔔 Probar aviso</button>`
+    : permiso==="denied"
+      ? `<span class="note">Avisos bloqueados en este navegador</span>`
+      : `<button class="btn sm" id="avPermiso">🔔 Activar avisos</button>`;
+
+  if(!lista.length){
+    const hechos = Object.values(S.pagosHechos[hoyISO().slice(0,7)]||{}).length;
+    w.innerHTML = `<div class="aviso verde">
+      <span class="ic">✅</span>
+      <div class="cuerpo">
+        <div class="tt">No tienes pagos pendientes</div>
+        <div class="sub">Todo al día${hechos?" · "+hechos+" pago(s) registrados este mes":""}.</div>
+      </div>
+      <div class="acts">${btnNoti}</div>
+    </div>`;
+  } else {
+    const clase = venc.length ? "rojo" : pron.length ? "amar" : "amar";
+    const ic    = venc.length ? "⚠️" : "🔔";
+    const titulo = venc.length
+      ? venc.length+" pago"+(venc.length>1?"s":"")+" VENCIDO"+(venc.length>1?"S":"")+
+        (pron.length||pend.length ? " y "+(pron.length+pend.length)+" por vencer" : "")
+      : pron.length
+        ? pron.length+" pago"+(pron.length>1?"s":"")+" vence"+(pron.length>1?"n":"")+" en los próximos días"
+        : pend.length+" pago"+(pend.length>1?"s":"")+" pendiente"+(pend.length>1?"s":"")+" este mes";
+
+    const chip = x=>{
+      const txt = x.est==="vencido"
+        ? (x.ym<hoyISO().slice(0,7) ? mesNom(x.ym).split(" ")[0] : "hace "+Math.abs(x.dias)+"d")
+        : x.dias===0 ? "hoy" : x.dias===1 ? "mañana" : "en "+x.dias+"d";
+      return `<span class="it ${x.est==="vencido"?"v":""}">${icoPago(x.p)} ${esc(x.nom)}
+        ${x.monto>0?"<b>"+fmt(x.monto)+"</b>":""} · ${txt}</span>`;
+    };
+    w.innerHTML = `<div class="aviso ${clase}">
+      <span class="ic">${ic}</span>
+      <div class="cuerpo">
+        <div class="tt">${titulo}</div>
+        <div class="sub">Suman <b>${fmt(total)}</b>. Márcalos en <b>Servicios Públicos → Pagos del mes</b>.</div>
+        <div class="items">${lista.slice(0,10).map(chip).join("")}
+          ${lista.length>10?`<span class="it">+${lista.length-10} más</span>`:""}</div>
+      </div>
+      <div class="acts">
+        <button class="btn sm" id="avIr">Ver pagos</button>
+        ${btnNoti}
+        <button class="btn ghost sm" id="avIcs" title="Para que tu celular te avise aunque la app esté cerrada">📅 Al calendario</button>
+      </div>
+    </div>`;
+    $("#avIr").addEventListener("click",()=>{ irA("resumen");
+      const c=$("#pagosCard")||$("#tab-resumen").firstElementChild;
+      if(c) c.scrollIntoView({behavior:"smooth",block:"start"}); });
+    $("#avIcs").addEventListener("click",()=>exportarIcs(lista));
+  }
+  const bp=$("#avPermiso"), bt=$("#avProbar");
+  if(bp) bp.addEventListener("click",pedirPermisoNoti);
+  if(bt) bt.addEventListener("click",()=>notificarPendientes(true));
+}
+
+/* ---- notificaciones del navegador ---- */
+function pedirPermisoNoti(){
+  if(!("Notification" in window)){ toast("Este navegador no soporta avisos"); return; }
+  Notification.requestPermission().then(r=>{
+    renderAviso();
+    if(r==="granted"){ toast("Avisos activados"); notificarPendientes(true); }
+    else toast("No se activaron los avisos");
+  });
+}
+function notificarPendientes(forzar){
+  if(!("Notification" in window) || Notification.permission!=="granted") return;
+  const lista = pagosPendientes();
+  const hoy = hoyISO();
+  if(!forzar){
+    if(!lista.length) return;
+    if(S.ultimoAviso===hoy) return;      /* una vez al día */
+    S.ultimoAviso = hoy; save();
+  }
+  if(!lista.length){
+    if(forzar) new Notification("Finanzas del Hogar",{body:"No tienes pagos pendientes. Todo al día.",tag:"fin-pagos"});
+    return;
+  }
+  const venc = lista.filter(x=>x.est==="vencido");
+  const total= r2(lista.reduce((a,x)=>a+x.monto,0));
+  const cuerpo = (venc.length ? "⚠️ "+venc.length+" vencido(s). " : "")
+    + lista.slice(0,4).map(x=>x.nom
+        + (x.ym<hoy.slice(0,7) ? " de "+mesNom(x.ym).split(" ")[0] : "")
+        + (x.monto>0?" "+fmt(x.monto):"")).join(", ")
+    + (lista.length>4 ? " y "+(lista.length-4)+" más" : "")
+    + "\nTotal: "+fmt(total);
+  const n = new Notification(
+    (venc.length?"⚠️ ":"🔔 ")+lista.length+" pago"+(lista.length>1?"s":"")+" pendiente"+(lista.length>1?"s":""),
+    {body:cuerpo, tag:"fin-pagos", renotify:true,
+     icon:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d131c'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle'%3E%F0%9F%92%B0%3C/text%3E%3C/svg%3E"});
+  n.onclick = ()=>{ window.focus(); irA("resumen"); n.close(); };
+}
+
+/* ---- exportar vencimientos al calendario del celular ---- */
+function exportarIcs(lista){
+  const pad=n=>String(n).padStart(2,"0");
+  const stamp = new Date().toISOString().replace(/[-:]/g,"").split(".")[0]+"Z";
+  const ev = lista.map(x=>{
+    const d = x.vence.replace(/-/g,"");
+    const dn = new Date(x.vence+"T12:00:00"); dn.setDate(dn.getDate()+1);
+    const dEnd = dn.getFullYear()+pad(dn.getMonth()+1)+pad(dn.getDate());
+    return ["BEGIN:VEVENT","UID:"+x.p.id+"-"+x.ym+"@finanzas-hogar","DTSTAMP:"+stamp,
+      "DTSTART;VALUE=DATE:"+d,"DTEND;VALUE=DATE:"+dEnd,
+      "SUMMARY:Pagar "+x.nom+(x.monto>0?" ("+fmt(x.monto)+")":""),
+      "DESCRIPTION:Vence el "+fechaCorta(x.vence)+(x.monto>0?". Monto: "+fmt(x.monto):""),
+      "BEGIN:VALARM","TRIGGER:-P1D","ACTION:DISPLAY","DESCRIPTION:Mañana vence "+x.nom,"END:VALARM",
+      "BEGIN:VALARM","TRIGGER:PT9H","ACTION:DISPLAY","DESCRIPTION:Hoy vence "+x.nom,"END:VALARM",
+      "END:VEVENT"].join("\r\n");
+  }).join("\r\n");
+  const ics = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Finanzas del Hogar//ES","CALSCALE:GREGORIAN",
+    ev,"END:VCALENDAR"].join("\r\n");
+  download("pagos-pendientes-"+hoyISO()+".ics", ics, "text/calendar;charset=utf-8");
+  toast("Ábrelo en tu celular para que el calendario te avise");
+}
+
+function renderAll(){ refreshSelects(); renderResumen(); renderPagos(); renderMovs(); renderPresu(); renderPatri(); renderFin(); renderReparto(); renderMaiz(); renderCats(); renderAviso(); renderPwa(); renderNoti(); }
 
 /* ---------- eventos ---------- */
 $("#mesSel").value = MES;
@@ -3705,7 +4153,7 @@ $("#dupBuscar").addEventListener("click", ()=>{
     recalcUSD(); save(); renderAll();
     box.innerHTML = `<div class="nubest ok"><span class="dot"></span><div>
       <b>Listo: se quitaron ${n} ${n===1?"registro repetido":"registros repetidos"}.</b><br>
-      Movimientos: ${movAntes} → ${S.movimientos.length}. Revisa tus saldos en Balance.</div></div>
+      Movimientos: ${movAntes} → ${S.movimientos.length}. Revisa tus saldos en Activos y Pasivos.</div></div>
       ${antes ? '<button class="btn ghost sm" id="dupUndo">Deshacer</button>' : ""}`;
     const u = $("#dupUndo");
     if(u) u.addEventListener("click", async ()=>{
@@ -3845,6 +4293,7 @@ function abrirApp(){
   irA("resumen");
   resetIdle();
   nubeAlAbrir();
+  setTimeout(()=>{ try{ notificarPendientes(false); }catch(e){} }, 1200);
 }
 async function bloquear(){
   /* guarda lo ultimo antes de bloquear: si no, el cambio recien hecho se perdia */
