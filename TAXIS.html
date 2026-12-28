@@ -146,6 +146,15 @@
   .muted{color:var(--muted)} .center{text-align:center}
   .mini{font-size:12px;color:var(--muted);margin-top:12px}
   .hidden{display:none!important}
+  .debe-box{border:1px dashed #f97316;border-radius:11px;padding:12px;margin-top:12px;background:rgba(249,115,22,.06)}
+  .debe-box .chk{display:flex;align-items:center;gap:10px;margin:0;font-weight:700;color:var(--txt);cursor:pointer;font-size:14px}
+  .debe-box .chk input{width:20px;height:20px;flex:none;accent-color:#f97316}
+  .debe-tag{display:inline-block;margin-top:3px;font-size:11.5px;font-weight:700;color:#fdba74;background:rgba(249,115,22,.14);border:1px solid rgba(249,115,22,.5);border-radius:6px;padding:1px 7px}
+  .debe-tag.atr{color:#fecaca;background:rgba(239,68,68,.18);border-color:rgba(239,68,68,.6)}
+  .alert-banner.debe{border-color:#ef4444;background:rgba(239,68,68,.10)}
+  .alert-banner.debe li{margin:6px 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .alert-banner.debe .pay{background:var(--green);color:#06210f;border:none;border-radius:7px;padding:3px 9px;font-weight:800;font-size:12px;cursor:pointer}
+  .alert-banner.debe .atr{color:#fecaca;font-weight:800}
   footer{margin-top:26px;text-align:center;color:var(--muted);font-size:12px}
 
   .alert-banner{display:none;background:rgba(245,179,1,.12);border:1px solid var(--accent);border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:13.5px;color:var(--txt)}
@@ -181,6 +190,7 @@
     </div>
   </header>
 
+  <div class="alert-banner debe" id="debe-alert"></div>
   <div class="alert-banner pend" id="pend-alert"></div>
   <div class="alert-banner" id="oil-alert"></div>
 
@@ -282,6 +292,18 @@
         <label>Nota</label>
         <textarea id="f-note" placeholder="Detalle opcional (factura #, ruta...)"></textarea>
 
+        <div class="debe-box">
+          <label class="chk"><input type="checkbox" id="f-debe" onchange="onDebeChange()"> ⏳ Todavía no lo he pagado (lo debo)</label>
+          <div id="debe-fields" class="hidden">
+            <label style="margin-top:10px">¿A quién se lo debes?</label>
+            <input type="text" id="f-acreedor" list="acreedor-list" placeholder="Ej. Taller Martínez, Repuestos López">
+            <datalist id="acreedor-list"></datalist>
+            <label style="margin-top:10px">¿Para cuándo lo vas a pagar? (opcional)</label>
+            <input type="date" id="f-vence">
+            <p class="mini" style="margin:8px 0 0">Te saldrá un aviso arriba hasta que marques <b>✅ Ya pagué</b>.</p>
+          </div>
+        </div>
+
         <div style="margin-top:14px;display:flex;gap:8px">
           <button class="btn primary" id="save-btn" style="flex:1;justify-content:center;padding:11px" onclick="addGasto()">Guardar gasto</button>
           <button class="btn ghost" id="cancel-edit" style="display:none;padding:11px" onclick="cancelEdit()">Cancelar</button>
@@ -354,7 +376,7 @@
     </div>
   </section>
 
-  <footer>🚕 Finanzas Taxi · app local, sin conexión · tus datos y fotos nunca salen de tu equipo · v18-dic-b</footer>
+  <footer>🚕 Finanzas Taxi · app local, sin conexión · tus datos y fotos nunca salen de tu equipo · v28-dic</footer>
 </div>
 
 <div class="overlay" id="overlay" onclick="this.classList.remove('show')"><img id="overlay-img" src="" alt=""></div>
@@ -805,8 +827,10 @@ function clearForm(){
   ['f-amount','f-note','f-shop','f-veh','f-drv','f-labor'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('f-date').value=todayISO();
   document.getElementById('parts').innerHTML='';
+  document.getElementById('f-debe').checked=false; document.getElementById('f-acreedor').value=''; document.getElementById('f-vence').value=''; onDebeChange();
   clearPhoto(); onCatChange();
 }
+function onDebeChange(){ document.getElementById('debe-fields').classList.toggle('hidden', !document.getElementById('f-debe').checked); }
 function setEditUI(on){
   document.getElementById('save-btn').textContent = on?'Actualizar gasto':'Guardar gasto';
   document.getElementById('cancel-edit').style.display = on?'inline-flex':'none';
@@ -821,6 +845,7 @@ function editGasto(id){
   document.getElementById('f-veh').value=t.veh||'';
   document.getElementById('f-drv').value=t.drv||'';
   document.getElementById('f-note').value=t.note||'';
+  document.getElementById('f-debe').checked=!!t.debe; document.getElementById('f-acreedor').value=t.acreedor||''; document.getElementById('f-vence').value=t.vence||''; onDebeChange();
   onCatChange();
   if(!document.getElementById('maint-box').classList.contains('hidden')){
     document.getElementById('f-shop').value=t.shop||'';
@@ -839,7 +864,10 @@ async function addGasto(){
   if(!amount||amount<=0){ alert('Ingresa un monto válido.'); return; }
   const cat=document.getElementById('f-cat').value;
   const isM=MAINT_CATS.includes(cat);
-  const base={ amount:Math.round(amount*100)/100,
+  const debe=document.getElementById('f-debe').checked;
+  const acreedor=document.getElementById('f-acreedor').value.trim();
+  if(debe && !acreedor){ alert('Escribe a quién le debes este gasto.'); document.getElementById('f-acreedor').focus(); return; }
+  const base={ debe, acreedor:debe?acreedor:'', vence:debe?(document.getElementById('f-vence').value||''):'', amount:Math.round(amount*100)/100,
     date:document.getElementById('f-date').value||todayISO(), cat,
     veh:document.getElementById('f-veh').value.trim(), drv:document.getElementById('f-drv').value.trim(),
     note:document.getElementById('f-note').value.trim(),
@@ -919,10 +947,11 @@ function render(){
           ${photoCache[t.id]?`<a class="clip" title="Ver factura" onclick="viewPhoto('${t.id}')">📎</a>`:''}</div>
         ${t.parts&&t.parts.length?`<div class="muted" style="font-size:12px">🔧 ${t.parts.map(p=>esc(p.name)).join(', ')}</div>`:''}
         ${t.note?('<div class="muted" style="font-size:12px">'+esc(t.note)+'</div>'):''}
+        ${t.type==='gasto'&&t.debe?`<div class="debe-tag ${debeAtrasado(t)?'atr':''}">⏳ Se lo debes a ${esc(t.acreedor)}${t.vence?' · pagar el '+fmtDate(t.vence):''}</div>`:''}
       </td>
       <td><span class="pill">${esc(t.cat)}</span></td>
       <td class="amt ${t.type==='ingreso'?'in':'ex'}">${t.type==='ingreso'?'+':'−'}${money(t.amount).replace('-','')}</td>
-      <td style="white-space:nowrap">${t.type==='gasto'?`<button class="del" title="Editar" onclick="editGasto('${t.id}')">✏️</button>`:''}<button class="del" title="Eliminar" onclick="delTx('${t.id}')">✕</button></td>
+      <td style="white-space:nowrap">${t.type==='gasto'&&t.debe?`<button class="del" title="Ya pagué" onclick="pagarGasto('${t.id}')">✅</button>`:''}${t.type==='gasto'?`<button class="del" title="Editar" onclick="editGasto('${t.id}')">✏️</button>`:''}<button class="del" title="Eliminar" onclick="delTx('${t.id}')">✕</button></td>
     </tr>`).join('') : '<tr><td colspan="5" class="empty">No hay movimientos que coincidan.</td></tr>';
   document.getElementById('list-count').textContent = rows.length+' movimiento'+(rows.length===1?'':'s');
 
@@ -930,6 +959,8 @@ function render(){
   const drv=[...new Set(state.txs.map(t=>t.drv).filter(Boolean))].sort();
   document.getElementById('veh-list').innerHTML=veh.map(v=>`<option value="${esc(v)}">`).join('');
   document.getElementById('drv-list').innerHTML=drv.map(v=>`<option value="${esc(v)}">`).join('');
+  const acr=[...new Set(state.txs.map(t=>t.acreedor).filter(Boolean))].sort();
+  document.getElementById('acreedor-list').innerHTML=acr.map(v=>`<option value="${esc(v)}">`).join('');
   const flv=document.getElementById('fl-veh'), cur=flv.value;
   flv.innerHTML='<option value="">Todo vehículo</option>'+veh.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
   flv.value=cur;
@@ -999,7 +1030,31 @@ function renderMaint(){
     </div>`).join('') : '<div class="empty">Aún no hay mantenimientos registrados.</div>';
 }
 
-function renderAll(){ renderTarifas(); render(); renderMaint(); renderOilAlert(); renderNotas(); }
+/* ================= Gastos pendientes de pago (deudas) ================= */
+function gastosDebe(){ return state.txs.filter(t=>t.type==='gasto'&&t.debe).sort((a,b)=>(a.vence||a.date).localeCompare(b.vence||b.date)); }
+function debeAtrasado(t){ return !!(t.vence && t.vence<todayISO()); }
+function pagarGasto(id){
+  const t=state.txs.find(x=>x.id===id); if(!t) return;
+  if(!confirm('¿Ya le pagaste '+money(t.amount)+' a '+(t.acreedor||'—')+'?')) return;
+  t.debe=false; t.pagado=todayISO(); save(); renderAll();
+}
+function renderDebeAlert(){
+  const el=document.getElementById('debe-alert'); if(!el) return;
+  const d=gastosDebe();
+  if(!d.length){ el.style.display='none'; el.innerHTML=''; return; }
+  const tot=d.reduce((s,t)=>s+t.amount,0);
+  const porQuien={}; d.forEach(t=>{ porQuien[t.acreedor]=(porQuien[t.acreedor]||0)+t.amount; });
+  const resumen=Object.entries(porQuien).sort((a,b)=>b[1]-a[1]).map(([q,v])=>esc(q)+': <b>'+money(v)+'</b>').join(' · ');
+  el.style.display='block';
+  el.innerHTML='<div class="ttl">💸 Gastos por pagar ('+d.length+') — debes '+money(tot)+'</div>'+
+    '<div class="mini" style="margin-bottom:4px">'+resumen+'</div><ul>'+
+    d.map(t=>{
+      const atr=debeAtrasado(t), dias=atr?daysBetween(t.vence,todayISO()):0;
+      const cuando = t.vence ? (atr?`<span class="atr">ATRASADO ${dias} día${dias===1?'':'s'}</span>`:(t.vence===todayISO()?'<span class="atr">vence HOY</span>':'pagar el '+fmtDate(t.vence))) : 'desde el '+fmtDate(t.date);
+      return `<li><span>Le debes <b>${money(t.amount)}</b> a <b>${esc(t.acreedor)}</b> — ${esc(t.cat)}${t.veh?' · '+esc(t.veh):''} · ${cuando}</span><button class="pay" onclick="pagarGasto('${t.id}')">✅ Ya pagué</button></li>`;
+    }).join('')+'</ul>';
+}
+function renderAll(){ renderTarifas(); render(); renderMaint(); renderOilAlert(); renderNotas(); renderDebeAlert(); }
 
 /* ================= Tabs ================= */
 function showTab(t){
