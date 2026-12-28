@@ -133,6 +133,13 @@
   .tph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .tph .tpn{font-weight:650;font-size:13.5px;flex:1;min-width:120px}
   .tph .tpd{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .tpmon{font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;text-align:right}
+  .tpmon small{display:block;font-size:11px;font-weight:400;color:var(--muted)}
+  .tpreg{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--ok);margin-top:8px}
+  .tpsig{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:var(--muted)}
+  .tpsig input{width:130px;padding:7px 10px}
+  .tpopc{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}
+  .tpopc > div{flex:0 1 300px}
   .tpform{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:11px;
     margin-top:12px;padding-top:12px;border-top:1px solid var(--line);align-items:end}
   .tptabla{margin-top:10px;background:rgba(255,255,255,.03);border-radius:9px;padding:2px 10px}
@@ -560,9 +567,9 @@
       <p class="note" id="deuNota" style="margin:14px 0 0"></p>
 
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">
-        <div style="font-weight:650;font-size:13.5px;margin-bottom:4px">💸 Pagos hechos a las tarjetas</div>
-        <p class="note" style="margin:0 0 12px">Cada pago baja el saldo de la tarjeta. Si marcas la casilla,
-        también se descuenta de la cuenta y queda como gasto del mes.</p>
+        <div style="font-weight:650;font-size:13.5px;margin-bottom:4px">💳 Tarjetas del mes</div>
+        <p class="note" style="margin:0 0 12px">Toca <b>Pagado</b> y se paga el saldo completo que ya tiene la tarjeta.
+        Después escribe ahí mismo cuánto toca el mes siguiente.</p>
         <div id="tpLista"></div>
       </div>
     </div>
@@ -1418,15 +1425,15 @@ function renderPatri(){
           ${pl.toFixed(0)}% usado de ${f(lim)} · disponible ${f(Math.max(0,lim-saldoMon))}`
           : `<button class="addlim" data-ed="deu|${x.id}">＋ Agregar límite</button>`}
       </div>
-      <button class="btnpagar" data-tpago="${x.id}">💸 Registrar pago</button>
+      ${saldoMon>0 ? `<button class="btnpagar" data-tppag="${x.id}|${hoyISO().slice(0,7)}">✓ Marcar pagada</button>`
+        : `<div class="btnpagar" style="text-align:center;cursor:default">${tpDelMes(x.id,hoyISO().slice(0,7)).length?"✅ Pagada":"Sin saldo"}</div>`}
     </div>`;}).join("")
     : '<div class="empty">Sin tarjetas registradas.</div>';
 
   renderTarjPagos();
 
   $("#deuNota").innerHTML = S.deudas.length
-    ? `Total en tarjetas: <b>${fmt(d)}</b>. Toca ✎ para cambiar nombre, saldo, moneda o límite. Registra los pagos como gasto en
-       <b>Pago de tarjetas</b> y actualiza aquí el saldo.`
+    ? `Total en tarjetas: <b>${fmt(d)}</b>. Toca ✎ para cambiar nombre, saldo, moneda o límite. Cuando la pagues, toca <b>Marcar pagada</b>.`
     : "Agrega tus tarjetas para ver tu patrimonio neto.";
 
   /* ---- acciones de las tarjetitas ---- */
@@ -2950,20 +2957,49 @@ function renderCats(){
 
 /* ---------- render global ---------- */
 /* ================= PAGOS A LAS TARJETAS ================= */
+let TP_MES = "";       /* mes que se está viendo; vacío = automático */
 let TP_ABIERTO = "";   /* id de la tarjeta con el formulario abierto */
 
 function tpS(){ if(!Array.isArray(S.pagosTarjeta)) S.pagosTarjeta = []; return S.pagosTarjeta; }
 const tpDe = tid => tpS().filter(p=>p.tarjeta===tid)
   .sort((a,b)=> a.fecha<b.fecha?1 : a.fecha>b.fecha?-1 : 0);
 
+const tpMesDe  = p => p.mes || String(p.fecha||"").slice(0,7);
+const tpDelMes = (tid,ym) => tpDe(tid).filter(p=>tpMesDe(p)===ym);
+const tpSaldo  = t => Number((t.moneda==="USD" ? t.usd : t.saldo)||0);
+function tpPonSaldo(t, v){
+  if(t.moneda==="USD"){ t.usd = r2(v); t.saldo = r2(t.usd*tasaUSD()); } else t.saldo = r2(v);
+}
+/* montos anotados para meses que aún no llegan: S.tarjProx["AAAA-MM"][tarjeta], en la moneda de la tarjeta */
+function tpProxS(){ if(!S.tarjProx || typeof S.tarjProx!=="object") S.tarjProx = {}; return S.tarjProx; }
+const tpProx = (tid,ym) => Number((tpProxS()[ym]||{})[tid]||0);
+function tpPonProx(tid, ym, v){
+  const P = tpProxS(); P[ym] = P[ym] || {};
+  if(v>0) P[ym][tid] = r2(v); else delete P[ym][tid];
+  if(!Object.keys(P[ym]).length) delete P[ym];
+}
+/* al llegar el mes, lo anotado pasa al saldo de la tarjeta (se suma a lo que haya quedado sin pagar) */
+function tpAplicarProx(){
+  const P = tpProxS(), hoyYm = hoyISO().slice(0,7); let n = 0;
+  Object.keys(P).filter(ym=>ym<=hoyYm).forEach(ym=>{
+    Object.entries(P[ym]).forEach(([tid,v])=>{ const t = S.deudas.find(x=>x.id===tid); if(t) tpPonSaldo(t, tpSaldo(t)+Number(v||0)); });
+    delete P[ym]; n++;
+  });
+  if(n) save();
+}
+
 /* registra el pago: baja el saldo y, si se pide, descuenta de la cuenta y lo anota como gasto */
-function tpRegistrar(tid, montoMon, fecha, cuentaId, comoGasto){
+function tpRegistrar(tid, montoMon, fecha, cuentaId, comoGasto, ym){
+  ym = ym || hoyISO().slice(0,7);
+  const futuro = ym > hoyISO().slice(0,7);
   const t = S.deudas.find(x=>x.id===tid); if(!t) return null;
   const usd = t.moneda==="USD";
   const montoL = r2(usd ? montoMon*tasaUSD() : montoMon);
 
-  if(usd){ t.usd = r2(Math.max(0, Number(t.usd||0) - montoMon)); t.saldo = r2(Number(t.usd)*tasaUSD()); }
-  else   { t.saldo = r2(Math.max(0, Number(t.saldo||0) - montoMon)); }
+  /* un mes futuro todavía no está en el saldo: se descuenta de su monto anotado */
+  const antes = futuro ? tpProx(tid,ym) : tpSaldo(t);
+  const bajo = r2(Math.min(antes, montoMon));
+  if(futuro) tpPonProx(tid, ym, antes-bajo); else tpPonSaldo(t, antes-bajo);
 
   const cta = cuentaId ? S.cuentas.find(c=>c.id===cuentaId) : null;
   if(cta) cta.saldo = r2(Number(cta.saldo||0) - montoL);
@@ -2974,10 +3010,10 @@ function tpRegistrar(tid, montoMon, fecha, cuentaId, comoGasto){
     const medio = cta ? cta.nom : "Efectivo";
     if(!S.medios.includes(medio)) S.medios.push(medio);
     const mov = {id:id(), fecha, tipo:"gasto", cat:"Pago de tarjetas",
-      desc:"Pago a "+t.nom, medio, monto:montoL};
+      desc:"Pago a "+t.nom+" ("+mesNom(ym)+")", medio, monto:montoL};
     S.movimientos.push(mov); movId = mov.id;
   }
-  const reg = {id:id(), tarjeta:tid, fecha, monto:montoL,
+  const reg = {id:id(), tarjeta:tid, mes:ym, fecha, monto:montoL, bajo,
     montoMon:r2(montoMon), moneda:usd?"USD":"L", cuenta:cta?cta.id:"", cuentaNom:cta?cta.nom:"", movId};
   tpS().push(reg);
   return reg;
@@ -2988,8 +3024,9 @@ function tpBorrar(pid){
   const p = tpS().find(x=>x.id===pid); if(!p) return;
   const t = S.deudas.find(x=>x.id===p.tarjeta);
   if(t){
-    if(t.moneda==="USD"){ t.usd = r2(Number(t.usd||0) + Number(p.montoMon||0)); t.saldo = r2(Number(t.usd)*tasaUSD()); }
-    else t.saldo = r2(Number(t.saldo||0) + Number(p.montoMon||p.monto||0));
+    const v = Number(p.bajo!==undefined ? p.bajo : (p.montoMon||p.monto||0)), ym = tpMesDe(p);
+    if(ym > hoyISO().slice(0,7)) tpPonProx(t.id, ym, tpProx(t.id,ym)+v);
+    else tpPonSaldo(t, tpSaldo(t)+v);
   }
   const c = p.cuenta ? S.cuentas.find(x=>x.id===p.cuenta) : null;
   if(c) c.saldo = r2(Number(c.saldo||0) + Number(p.monto||0));
@@ -2997,93 +3034,125 @@ function tpBorrar(pid){
   S.pagosTarjeta = tpS().filter(x=>x.id!==pid);
 }
 
+/* lo que falta pagar de una tarjeta en un mes (en su moneda) */
+function tpFalta(t, ym){
+  const hoyYm = hoyISO().slice(0,7);
+  return ym>hoyYm ? tpProx(t.id,ym) : ym===hoyYm ? tpSaldo(t) : 0;
+}
+/* este mes; si ya no queda nada por pagar, el siguiente */
+function tpMesAuto(){
+  const hoyYm = hoyISO().slice(0,7);
+  const listo = S.deudas.length && S.deudas.every(t=>tpSaldo(t)<=0) && S.deudas.some(t=>tpDelMes(t.id,hoyYm).length);
+  return listo ? ymAdd(hoyYm,1) : hoyYm;
+}
+function tpCuenta(){ return S.cuentas.some(c=>c.id===S.tpCuenta) ? S.tpCuenta : ""; }
+
 function renderTarjPagos(){
   const cont = $("#tpLista"); if(!cont) return;
-  const act = document.activeElement;
-
   if(!S.deudas.length){ cont.innerHTML = '<div class="empty">Agrega una tarjeta para registrar pagos.</div>'; return; }
 
-  const totalMes = r2(tpS().filter(p=>p.fecha.slice(0,7)===hoyISO().slice(0,7))
-    .reduce((a,p)=>a+Number(p.monto||0),0));
+  const hoyYm = hoyISO().slice(0,7), ym = TP_MES || tpMesAuto(), sig = ymAdd(ym,1);
+  const mesSolo = m => mesNom(m).split(" ")[0];
+  const enL = (t,v) => r2(t.moneda==="USD" ? v*tasaUSD() : v);
+  const opcCuentas = sel => '<option value="">Sin descontar de ninguna cuenta</option>' +
+    S.cuentas.map(c=>`<option value="${c.id}" ${c.id===sel?"selected":""}>${esc(c.nom)} — ${fmt(c.saldo)}</option>`).join("");
+  const campoMonto = (t,m,txt) => `<div class="tpsig"><span>${txt}</span>
+      <input type="text" inputmode="decimal" data-tpsv="${t.id}|${m}" placeholder="${t.moneda==="USD"?"US$":"L"} 0.00"
+        value="${m>hoyYm && tpProx(t.id,m)>0 ? tpProx(t.id,m) : ""}">
+      <button class="btn ghost sm" data-tpsig="${t.id}|${m}">Guardar</button></div>`;
 
-  const opcCuentas = '<option value="">Sin descontar de ninguna cuenta</option>' +
-    S.cuentas.map(c=>`<option value="${c.id}">${esc(c.nom)} — ${fmt(c.saldo)}</option>`).join("");
+  let falta=0, pagado=0, nPag=0, nPend=0;
+  const filas = S.deudas.map(t=>{
+    const usd = t.moneda==="USD", f = v => usd ? fmtUSD(v) : fmt(v);
+    const pagos = tpDelMes(t.id,ym), deb = tpFalta(t,ym), abierto = TP_ABIERTO===t.id && deb>0;
+    const abonado = r2(pagos.reduce((a,p)=>a+Number(p.montoMon||p.monto||0),0));
+    falta += enL(t,deb); pagado += pagos.reduce((a,p)=>a+Number(p.monto||0),0);
+    if(deb>0) nPend++; else if(pagos.length) nPag++;
+    const lista = pagos.map(p=>`<div class="tpreg"><span>✓ ${f(Number(p.montoMon||p.monto))} · ${fechaSinAnio(p.fecha)}${p.cuentaNom?" · "+esc(p.cuentaNom):""}</span>
+        <button class="lnk mut" data-tpdel="${p.id}">deshacer</button></div>`).join("");
 
-  cont.innerHTML = S.deudas.map(t=>{
-    const usd = t.moneda==="USD";
-    const pagos = tpDe(t.id);
-    const tot = r2(pagos.reduce((a,p)=>a+Number(p.monto||0),0));
-    const abierto = TP_ABIERTO===t.id;
+    let der, extra = "";
+    if(deb>0){
+      der = `<span class="tpmon">${f(deb)}${usd?`<small>${fmt(enL(t,deb))}</small>`:""}</span>
+        <button class="btn sm" data-tppag="${t.id}|${ym}">✓ Pagado</button>
+        <button class="btn ghost sm" data-tpago="${t.id}">${abierto?"Cerrar":"Otro monto"}</button>`;
+      if(ym>hoyYm) extra = campoMonto(t,ym,"Cambiar monto de "+mesSolo(ym));
+    } else if(pagos.length){
+      der = `<span class="tpmon">${f(abonado)}</span><span class="badge ok">✓ Pagada</span>`;
+      if(ym>=hoyYm) extra = campoMonto(t,sig,"¿Cuánto toca en "+mesSolo(sig)+"?");
+    } else {
+      der = `<span class="tpd">${ym<hoyYm?"sin pagos":"sin monto"}</span>`;
+      if(ym>=hoyYm) extra = campoMonto(t,ym,"¿Cuánto toca en "+mesSolo(ym)+"?");
+    }
     return `<div class="tpcard">
-      <div class="tph">
-        <span class="tpn">${esc(t.nom)}</span>
-        <span class="tpd">debe ${usd?fmtUSD(t.usd||0):fmt(t.saldo)}</span>
-        <button class="btn ${abierto?"ghost":""} sm" data-tpago="${t.id}">${abierto?"Cerrar":"💸 Pagar"}</button>
-      </div>
+      <div class="tph"><span class="tpn">${esc(t.nom)}${usd?' <span class="tag">US$</span>':""}</span>${der}</div>
       ${abierto ? `
         <div class="tpform">
           <div><label>Monto del pago ${usd?"(US$)":"(L)"}</label>
-            <input type="text" inputmode="decimal" data-tpm="${t.id}" placeholder="0.00"></div>
+            <input type="text" inputmode="decimal" data-tpm="${t.id}" value="${r2(deb)}"></div>
           <div><label>Fecha</label><input type="date" data-tpf="${t.id}" value="${hoyISO()}"></div>
-          <div><label>¿De qué cuenta sale?</label><select data-tpc="${t.id}">${opcCuentas}</select></div>
-          <div style="display:flex;align-items:flex-end">
-            <label class="chk" style="margin:0"><input type="checkbox" data-tpg="${t.id}" checked>
-              Anotarlo como gasto del mes</label></div>
-          <div><button class="btn" data-tpok="${t.id}" style="width:100%">Guardar pago</button></div>
+          <div><label>¿De qué cuenta sale?</label><select data-tpc="${t.id}">${opcCuentas(tpCuenta())}</select></div>
+          <div><button class="btn" data-tpok="${t.id}|${ym}" style="width:100%">Guardar pago</button></div>
         </div>
-        <div class="note" data-tpprev="${t.id}" style="margin-top:8px;min-height:17px"></div>` : ""}
-      ${pagos.length ? `
-        <div class="tptabla">
-          <table><tbody>${pagos.slice(0,6).map(p=>`<tr>
-            <td style="white-space:nowrap;color:var(--muted)">${fechaCorta(p.fecha)}</td>
-            <td>${p.cuentaNom ? esc(p.cuentaNom) : '<span style="color:var(--muted)">sin cuenta</span>'}
-                ${p.movId?'<span class="tag">gasto</span>':""}</td>
-            <td class="num" style="font-weight:700;color:var(--ok)">−${p.moneda==="USD"?fmtUSD(p.montoMon):fmt(p.monto)}</td>
-            <td style="text-align:right"><button class="iconbtn" data-tpdel="${p.id}" title="Deshacer este pago">✕</button></td>
-          </tr>`).join("")}</tbody></table>
-          <div class="note" style="margin-top:6px">${pagos.length} pago(s) · ${fmt(tot)} abonado en total${
-            pagos.length>6 ? " · se muestran los 6 más recientes" : ""}</div>
-        </div>` : `<div class="note" style="margin-top:8px">Sin pagos registrados.</div>`}
+        <div class="note" data-tpprev="${t.id}|${ym}" style="margin-top:8px;min-height:17px"></div>` : ""}
+      ${lista}${extra}
     </div>`;
-  }).join("") + (totalMes>0
-    ? `<div class="note" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
-         Este mes llevas <b style="color:var(--ok)">${fmt(totalMes)}</b> abonados a tarjetas.</div>` : "");
+  }).join("");
 
-  /* la vista previa se repinta al redibujar, sin volver a enganchar eventos */
-  if(TP_ABIERTO && act && act.dataset && act.dataset.tpm===TP_ABIERTO) tpPrev(TP_ABIERTO);
+  const tot = r2(falta+pagado), pct = tot>0 ? pagado/tot*100 : 0;
+  cont.innerHTML = `
+    <div class="pgctl">
+      <div class="pgnav"><button data-tpnav="-1" aria-label="Mes anterior">◀</button><b>${mesNom(ym)}</b>
+        <button data-tpnav="1" aria-label="Mes siguiente">▶</button>
+        ${ym!==hoyYm?'<button class="hoy" data-tpnav="0">Este mes</button>':""}</div>
+      <span class="note">${nPend ? nPend+" por pagar" : nPag ? "✓ Todo pagado" : ""}</span>
+    </div>
+    <div style="font-size:13.5px;margin-bottom:6px">Pagado <b class="pos">${fmt(pagado)}</b> de <b>${fmt(tot)}</b></div>
+    <div class="bar" style="margin-bottom:12px"><span style="width:${pct}%;background:var(--ok)"></span></div>
+    ${ym>=hoyYm?`<div class="tpopc">
+      <div><label>Pagar desde</label><select id="tpCta">${opcCuentas(tpCuenta())}</select></div>
+      <label class="chk" style="margin:0"><input type="checkbox" id="tpGas" ${S.tpGasto===false?"":"checked"}> Anotar como gasto del mes</label>
+    </div>`:""}
+    ${filas}`;
+  if(TP_ABIERTO) tpPrev(TP_ABIERTO);
 }
 
 /* cuánto quedaría de saldo tras el abono */
 function tpPrev(tid){
-  const t=S.deudas.find(x=>x.id===tid); if(!t) return;
-  const usd=t.moneda==="USD";
-  const el=$(`[data-tpprev="${tid}"]`); if(!el) return;
-  const m=parseL(($(`[data-tpm="${tid}"]`)||{}).value||"");
-  const actual = usd?Number(t.usd||0):Number(t.saldo||0);
-  if(!(m>0)){ el.textContent="Escribe cuánto vas a abonar."; return; }
-  const queda = r2(Math.max(0, actual-m));
-  el.innerHTML = (m>actual
-    ? `⚠️ El pago (${usd?fmtUSD(m):fmt(m)}) es mayor que el saldo (${usd?fmtUSD(actual):fmt(actual)}). La tarjeta quedará en cero.`
-    : `Después del pago la tarjeta queda en <b>${usd?fmtUSD(queda):fmt(queda)}</b>`)
-    + (usd?` · equivale a ${fmt(r2(m*tasaUSD()))}`:"");
+  const t=S.deudas.find(x=>x.id===tid), el=$(`[data-tpprev^="${tid}|"]`); if(!t||!el) return;
+  const f = v => t.moneda==="USD" ? fmtUSD(v) : fmt(v);
+  const m=parseL(($(`[data-tpm="${tid}"]`)||{}).value||""), deb=tpFalta(t, el.dataset.tpprev.split("|")[1]);
+  el.textContent = !(m>0) ? "Escribe cuánto vas a pagar."
+    : m>deb+0.004 ? "El pago es mayor que lo que debes ("+f(deb)+")."
+    : m>=deb ? "Queda pagada completa." : "Quedarían "+f(r2(deb-m))+" por pagar.";
 }
 
-function tpGuardar(tid){
+function tpPagar(tid, ym, monto, fecha, cuentaId){
   const t=S.deudas.find(x=>x.id===tid); if(!t) return;
-  const m = parseL(($(`[data-tpm="${tid}"]`)||{}).value||"");
-  const f = ($(`[data-tpf="${tid}"]`)||{}).value || hoyISO();
-  const c = ($(`[data-tpc="${tid}"]`)||{}).value || "";
-  const g = !!($(`[data-tpg="${tid}"]`)||{}).checked;
-  if(!(m>0)){ toast("Escribe un monto mayor a 0"); const i=$(`[data-tpm="${tid}"]`); if(i) i.focus(); return; }
-  const cta = c ? S.cuentas.find(x=>x.id===c) : null;
-  const montoL = r2(t.moneda==="USD" ? m*tasaUSD() : m);
+  const deb = tpFalta(t,ym);
+  if(!(monto>0)){ toast("Escribe un monto mayor a 0"); return; }
+  if(monto>deb+0.004){ toast("El pago es mayor que lo que debes"); return; }
+  const cta = cuentaId ? S.cuentas.find(x=>x.id===cuentaId) : null;
+  const montoL = r2(t.moneda==="USD" ? monto*tasaUSD() : monto);
   if(cta && Number(cta.saldo||0) < montoL &&
      !confirm("En "+cta.nom+" solo hay "+fmt(cta.saldo)+" y el pago es de "+fmt(montoL)+
               ".\n\nLa cuenta quedará en negativo. ¿Continuar?")) return;
-  tpRegistrar(tid, m, f, c, g);
+  const mesAntes = TP_MES || tpMesAuto();
+  tpRegistrar(tid, monto, fecha, cta?cta.id:"", S.tpGasto!==false, ym);
   TP_ABIERTO = "";
+  /* al pagar la última del mes, la lista pasa sola al siguiente */
+  const listo = S.deudas.every(x=>tpFalta(x,ym)<=0 && (ym<=hoyISO().slice(0,7) || tpDelMes(x.id,ym).length));
+  TP_MES = listo ? ymAdd(ym,1) : mesAntes;
   save(); renderAll();
-  toast("Pago registrado. Saldo actualizado.");
+  toast(listo ? "Todo pagado. Pasamos a "+mesNom(TP_MES) : t.nom+": pago registrado");
+}
+function tpGuardarMonto(clave){
+  const [tid,ym]=clave.split("|"), t=S.deudas.find(x=>x.id===tid), i=$(`[data-tpsv="${clave}"]`); if(!t||!i) return;
+  const v=parseL(i.value);
+  if(!(v>0)){ toast("Escribe un monto mayor a 0"); i.focus(); return; }
+  TP_MES = TP_MES || tpMesAuto();
+  if(ym>hoyISO().slice(0,7)) tpPonProx(tid,ym,v); else tpPonSaldo(t,v);
+  save(); renderAll(); toast(t.nom+": monto de "+mesNom(ym)+" guardado");
 }
 
 /* Un solo juego de eventos para toda la sección, por delegación.
@@ -3091,20 +3160,33 @@ function tpGuardar(tid){
    vuelven a crear, así que acumulaban un listener por cada redibujado y el
    clic abría y cerraba el formulario en el mismo toque. */
 document.addEventListener("click", e=>{
+  const pg = e.target.closest("[data-tppag]");
+  if(pg){
+    const [tid,ym] = pg.dataset.tppag.split("|"), t = S.deudas.find(x=>x.id===tid);
+    if(t) tpPagar(tid, ym, r2(tpFalta(t,ym)), hoyISO(), tpCuenta());
+    return;
+  }
+  const nv = e.target.closest("[data-tpnav]");
+  if(nv){
+    const n = Number(nv.dataset.tpnav);
+    TP_MES = n ? ymAdd(TP_MES||tpMesAuto(), n) : hoyISO().slice(0,7);
+    TP_ABIERTO = ""; renderTarjPagos(); return;
+  }
+  const sg = e.target.closest("[data-tpsig]");
+  if(sg){ tpGuardarMonto(sg.dataset.tpsig); return; }
   const ab = e.target.closest("[data-tpago]");
   if(ab){
-    e.preventDefault(); e.stopPropagation();
     TP_ABIERTO = (TP_ABIERTO===ab.dataset.tpago) ? "" : ab.dataset.tpago;
     renderTarjPagos();
-    if(TP_ABIERTO){
-      const i=$(`[data-tpm="${TP_ABIERTO}"]`);
-      if(i){ i.focus(); const c=i.closest(".tpcard");
-        if(c && c.scrollIntoView) c.scrollIntoView({behavior:"smooth",block:"center"}); }
-    }
+    const i = TP_ABIERTO && $(`[data-tpm="${TP_ABIERTO}"]`); if(i){ i.focus(); i.select(); }
     return;
   }
   const ok = e.target.closest("[data-tpok]");
-  if(ok){ e.preventDefault(); e.stopPropagation(); tpGuardar(ok.dataset.tpok); return; }
+  if(ok){
+    const [tid,ym] = ok.dataset.tpok.split("|");
+    tpPagar(tid, ym, r2(parseL($(`[data-tpm="${tid}"]`).value)), $(`[data-tpf="${tid}"]`).value||hoyISO(), $(`[data-tpc="${tid}"]`).value);
+    return;
+  }
 
   const del = e.target.closest("[data-tpdel]");
   if(del){
@@ -3112,6 +3194,7 @@ document.addEventListener("click", e=>{
     const p = tpS().find(x=>x.id===del.dataset.tpdel); if(!p) return;
     if(!confirm("¿Deshacer este pago de "+fmt(p.monto)+"?\n\nSe devuelve el saldo a la tarjeta"
       +(p.cuentaNom?" y a "+p.cuentaNom:"")+(p.movId?", y se borra el gasto del mes":"")+".")) return;
+    TP_MES = tpMesDe(p);
     tpBorrar(del.dataset.tpdel);
     save(); renderAll(); toast("Pago deshecho");
   }
@@ -3123,7 +3206,13 @@ document.addEventListener("input", e=>{
 document.addEventListener("keydown", e=>{
   if(e.key!=="Enter") return;
   const i = e.target.closest("[data-tpm]");
-  if(i){ e.preventDefault(); tpGuardar(i.dataset.tpm); }
+  if(i){ e.preventDefault(); const b=$(`[data-tpok^="${i.dataset.tpm}|"]`); if(b) b.click(); return; }
+  const v = e.target.closest("[data-tpsv]");
+  if(v){ e.preventDefault(); tpGuardarMonto(v.dataset.tpsv); }
+});
+document.addEventListener("change", e=>{
+  if(e.target.id==="tpCta"){ S.tpCuenta = e.target.value; save(); renderTarjPagos(); }
+  if(e.target.id==="tpGas"){ S.tpGasto = e.target.checked; save(); }
 });
 
 /* ================= INSTALAR COMO APP (PWA) ================= */
@@ -3322,7 +3411,7 @@ function exportarIcs(lista){
   toast("Ábrelo en tu celular para que el calendario te avise");
 }
 
-function renderAll(){ refreshSelects(); renderResumen(); renderPagos(); renderMovs(); renderPresu(); renderPatri(); renderFin(); renderReparto(); renderMaiz(); renderCats(); renderAviso(); renderPwa(); renderNoti(); }
+function renderAll(){ tpAplicarProx(); refreshSelects(); renderResumen(); renderPagos(); renderMovs(); renderPresu(); renderPatri(); renderFin(); renderReparto(); renderMaiz(); renderCats(); renderAviso(); renderPwa(); renderNoti(); }
 
 /* ---------- eventos ---------- */
 $("#mesSel").value = MES;
@@ -3937,12 +4026,20 @@ function combinarDatos(B, D){
   B.presupuesto = B.presupuesto || {};
   Object.entries(D.presupuesto||{}).forEach(([k,v])=>{ if(!(k in B.presupuesto)) B.presupuesto[k] = v; });
 
-  r.cuentas += unirLista(B.cuentas = B.cuentas||[], D.cuentas, {clave:porNom});
-  r.deudas  += unirLista(B.deudas  = B.deudas||[],  D.deudas,  {clave:porNom});
+  const mapaCta = {}, mapaDeu = {};
+  r.cuentas += unirLista(B.cuentas = B.cuentas||[], D.cuentas, {clave:porNom, mapa:mapaCta});
+  r.deudas  += unirLista(B.deudas  = B.deudas||[],  D.deudas,  {clave:porNom, mapa:mapaDeu});
   r.otros   += unirLista(B.metas   = B.metas||[],   D.metas,   {clave:porNom});
   const mapaMov = {};
   r.movs    += unirLista(B.movimientos = B.movimientos||[], D.movimientos, {mapa:mapaMov, clave:IDENT.mov});
   r.otros   += unirLista(B.financiamientos = B.financiamientos||[], D.financiamientos, {clave:IDENT.fin});
+
+  r.otros += unirLista(B.pagosTarjeta = B.pagosTarjeta||[], D.pagosTarjeta, {
+    clave:p=>[mapaDeu[p.tarjeta]||p.tarjeta, p.fecha, nM(p.monto)].join("|"),
+    prep:p=>{ p.tarjeta = mapaDeu[p.tarjeta]||p.tarjeta; p.cuenta = mapaCta[p.cuenta]||p.cuenta; p.movId = mapaMov[p.movId]||p.movId; return p; }});
+  B.tarjProx = B.tarjProx || {};
+  Object.entries(D.tarjProx||{}).forEach(([ym,o])=>{ const d = B.tarjProx[ym] = B.tarjProx[ym]||{};
+    Object.entries(o||{}).forEach(([k,v])=>{ const n = mapaDeu[k]||k; if(!(n in d)) d[n] = v; }); });
 
   const mapaPago = {};
   r.otros += unirLista(B.pagos = B.pagos||[], D.pagos, {clave:porNom, mapa:mapaPago});
@@ -4203,6 +4300,10 @@ function unirRegistros(tipo, uniones){
   const mapa = {}, nombre = {};
   uniones.forEach(u=>u.quitar.forEach(x=>{ mapa[x.id] = u.keep.id; nombre[u.keep.id] = u.keep.nom; }));
   S[tipo] = S[tipo].filter(x=>!mapa[x.id]);
+  const campo = tipo==="deudas" ? "tarjeta" : "cuenta";
+  (S.pagosTarjeta||[]).forEach(p=>{ if(mapa[p[campo]]) p[campo] = mapa[p[campo]]; });
+  if(tipo==="deudas") Object.values(S.tarjProx||{}).forEach(o=>Object.keys(o).forEach(k=>{
+    if(mapa[k]){ if(!o[mapa[k]]) o[mapa[k]] = o[k]; delete o[k]; } }));
   Object.values(S.balHist||{}).forEach(f=>{
     const o = f[tipo]; if(!o) return;
     Object.keys(o).forEach(id=>{
