@@ -472,7 +472,7 @@
             <option value="servicio">Servicio público</option><option value="deuda">Deuda mensual</option></select></div>
           <div><label>Día de pago</label><input id="pgDia" type="number" min="1" max="31" placeholder="Ej. 30"></div>
           <div><label>Se paga desde</label><input id="pgDesde" type="month"></div>
-          <div><label>Monto aprox. (L)</label><input id="pgMonto" type="text" inputmode="decimal" placeholder="0.00"></div>
+          <div><label id="pgMontoLbl">Monto (L)</label><input id="pgMonto" type="text" inputmode="decimal" placeholder="0.00"></div>
           <div><label>Categoría del gasto</label><select id="pgCat"></select></div>
           <div><label>Se paga con</label><select id="pgMedio"></select></div>
           <div class="row" style="gap:8px;flex-wrap:nowrap">
@@ -481,7 +481,7 @@
           </div>
         </div>
         <p class="note" style="margin:10px 0 0">Al tocar <b>Pagar</b> se anota solo como gasto del mes en la categoría que elijas.
-          Cada mes empiezan otra vez sin pagar.</p>
+          Cada mes empieza en cero: toca <b>Pagar</b> y escribe el monto cuando llegue el recibo.</p>
       </details>
     </div>
   </div>
@@ -938,7 +938,7 @@
         <button class="btn sm" id="notiOn">Activar avisos</button>
         <button class="btn ghost sm" id="notiTest">Probar ahora</button>
       </div>
-      <p class="note" style="margin:10px 0 0">El aviso aparece al abrir la app, una vez al día. Un archivo HTML
+      <p class="note" data-soloweb style="margin:10px 0 0">El aviso aparece al abrir la app, una vez al día. Un archivo HTML
       no puede avisarte con el celular guardado; para eso usa el botón <b>📅 Al calendario</b> de la alerta,
       que manda los vencimientos a tu calendario y ese sí te suena solo.</p>
     </div>
@@ -949,7 +949,7 @@
         <button class="btn sm" id="pwaInstalar" style="display:none">Instalar app</button>
         <span class="note" id="pwaEstado"></span>
       </div>
-      <p class="note" style="margin:0">Si no aparece el botón, instálala a mano:<br>
+      <p class="note" data-soloweb style="margin:0">Si no aparece el botón, instálala a mano:<br>
       <b>Android (Chrome):</b> menú ⋮ → <i>Instalar aplicación</i> o <i>Agregar a pantalla principal</i>.<br>
       <b>iPhone (Safari):</b> botón Compartir → <i>Agregar a inicio</i>.<br>
       Para que funcione bien en el celular, el archivo debe estar en internet (no abierto desde la memoria del
@@ -1674,11 +1674,43 @@ $$("#bhCard [data-bhnav]").forEach(b=>b.addEventListener("click",()=>{
   BH_ANIO += Number(b.dataset.bhnav); BH_CELDA = ""; renderBalHist(); }));
 
 /* ================= PAGOS DEL MES (servicios públicos y deudas mensuales) ================= */
-let PAGO_ABIERTO = "", PAGO_EDIT = "";
+let PAGO_ABIERTO = "", PAGO_EDIT = "", PAGO_EDIT_YM = "";
 function pagosS(){
   if(!Array.isArray(S.pagos)) S.pagos = [];
   if(!S.pagosHechos || typeof S.pagosHechos!=="object") S.pagosHechos = {};
+  if(!S.pagosMonto || typeof S.pagosMonto!=="object") S.pagosMonto = {};
+  S.pagos.forEach(p=>{ if(!p.porMes) pgPasarAPorMes(p); });
   return S.pagos;
+}
+/* Cada mes tiene su propio monto: S.pagosMonto["AAAA-MM"][pago]. Sin monto anotado, el mes está en cero.
+   p.monto queda solo como el último valor conocido, para sugerirlo. */
+const pgMonto = (p,ym) => Number(((S.pagosMonto||{})[ym]||{})[p.id]||0);
+function pgPonMonto(p, ym, v){
+  const M = S.pagosMonto; M[ym] = M[ym] || {};
+  if(v>0) M[ym][p.id] = Math.round(v*100)/100; else delete M[ym][p.id];
+  if(!Object.keys(M[ym]).length) delete M[ym];
+}
+/* pagos guardados antes de este cambio: tenían un solo monto para todos los meses.
+   Los meses atrasados lo conservan; el mes actual queda en cero si ya se había pagado uno anterior. */
+function pgPasarAPorMes(p){
+  p.porMes = true;
+  const hoyYm = hoyISO().slice(0,7), v = Number(p.monto||0), desde = pagoDesde(p);
+  if(!(v>0)) return;
+  if(desde > hoyYm){ pgPonMonto(p, desde, v); return; }
+  const yaPago = Object.keys(S.pagosHechos).some(ym=>ym<hoyYm && pagoHecho(p,ym));
+  for(let i=24;i>=0;i--){
+    const ym = ymAdd(hoyYm,-i);
+    if(ym<desde || pagoHecho(p,ym) || (ym===hoyYm && yaPago)) continue;
+    pgPonMonto(p, ym, v);
+  }
+}
+/* último valor antes de ese mes, para usarlo de referencia */
+function pgAnterior(p, ym){
+  for(let i=1;i<=12;i++){
+    const m = ymAdd(ym,-i), h = pagoHecho(p,m), v = h ? Number(h.monto||0) : pgMonto(p,m);
+    if(v>0) return v;
+  }
+  return Number(p.monto||0);
 }
 function icoPago(p){
   const s = String(p.nom||"").toLowerCase();
@@ -1731,11 +1763,12 @@ function pgRegistrar(p, ym, monto, fecha, medio){
     desc:"Pago mensual: "+p.nom+" ("+mesNom(ym)+")", medio, monto};
   S.movimientos.push(mov);
   (S.pagosHechos[ym] = S.pagosHechos[ym] || {})[p.id] = {fecha, movId:mov.id, monto};
+  pgPonMonto(p, ym, monto); p.monto = monto;
   if(ym < pagoDesde(p)) p.desde = ym;
 }
 function pgEditar(p, ym, monto, fecha, medio){
   const r = pagoHecho(p,ym); if(!r) return;
-  r.monto = monto; r.fecha = fecha;
+  r.monto = monto; r.fecha = fecha; pgPonMonto(p, ym, monto);
   const m = S.movimientos.find(x=>x.id===r.movId);
   if(m){ m.monto = monto; m.fecha = fecha; if(medio) m.medio = medio; }
 }
@@ -1747,19 +1780,21 @@ function pgDesmarcar(p, ym){
 function pgEditorHTML(p, ym){
   const h = pagoHecho(p,ym), esHoy = ym===hoyISO().slice(0,7);
   const medio = h ? ((S.movimientos.find(m=>m.id===h.movId)||{}).medio || p.medio) : p.medio;
+  const ant = h ? 0 : pgAnterior(p,ym);
   return `
   <div class="pgpay" data-pge="${p.id}|${ym}">
     <div class="pgedt">${icoPago(p)} <b>${esc(p.nom)}</b> · <span style="text-transform:capitalize">${mesNom(ym)}</span>
       ${h ? '<span class="badge cob">Pagado</span>' : '<span class="badge pag">Sin pagar</span>'}</div>
     <div class="formgrid" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">
       <div><label>${h?"Valor pagado (L)":"Valor a pagar (L)"}</label>
-        <input class="pge-monto" type="text" inputmode="decimal" value="${h ? h.monto : (Number(p.monto||0)||"")}"></div>
+        <input class="pge-monto" type="text" inputmode="decimal" placeholder="0.00" value="${h ? h.monto : (pgMonto(p,ym)||"")}"></div>
       <div><label>Fecha de pago</label><input class="pge-fch" type="date" value="${h ? h.fecha : (esHoy ? hoyISO() : diaVence(ym,p.dia))}"></div>
       <div><label>Pagado con</label><select class="pge-medio">${S.medios.map(m=>`<option ${m===medio?"selected":""}>${esc(m)}</option>`).join("")}</select></div>
     </div>
     <div class="row" style="gap:6px;margin-top:10px">
       <button class="btn sm pge-ok">${h ? "Guardar cambio" : "Marcar pagado"}</button>
-      ${h ? '<button class="btn danger sm pge-del">Desmarcar</button>' : ""}
+      ${h ? '<button class="btn danger sm pge-del">Desmarcar</button>' : '<button class="btn ghost sm pge-solo">Solo guardar monto</button>'}
+      ${!h && ant>0 && ant!==pgMonto(p,ym) ? `<button class="btn ghost sm pge-ant" data-v="${ant}">Usar el anterior: ${fmt(ant)}</button>` : ""}
       <button class="btn ghost sm pge-x">Cerrar</button>
     </div>
     <div class="note" style="margin-top:6px">${h
@@ -1783,6 +1818,13 @@ function pgBindEditor(){
   };
   box.querySelector(".pge-ok").addEventListener("click", ok);
   box.querySelector(".pge-monto").addEventListener("keydown", e=>{ if(e.key==="Enter") ok(); });
+  const solo = box.querySelector(".pge-solo"), ant = box.querySelector(".pge-ant");
+  if(solo) solo.addEventListener("click", ()=>{
+    const v = Math.max(0, Math.round(parseL(box.querySelector(".pge-monto").value)*100)/100);
+    pgPonMonto(p, ym, v); PG_CELDA = ""; save(); renderAll();
+    toast(p.nom+" · "+mesNom(ym)+": "+fmt(v));
+  });
+  if(ant) ant.addEventListener("click", ()=>{ const i = box.querySelector(".pge-monto"); i.value = ant.dataset.v; i.focus(); });
   const del = box.querySelector(".pge-del");
   if(del) del.addEventListener("click", ()=>{
     const r = pagoHecho(p,ym); if(!r) return;
@@ -1836,13 +1878,13 @@ function renderPagos(){
   const ym = PG_MES;
   const filas = P.filter(p=>ym >= pagoDesde(p))
     .map(p=>({p, st:estadoPago(p,ym), h:pagoHecho(p,ym), v:diaVence(ym,p.dia)}));
-  const total  = filas.reduce((t,f)=>t+Number(f.h ? f.h.monto : f.p.monto||0),0);
+  const total  = filas.reduce((t,f)=>t+Number(f.h ? f.h.monto||0 : pgMonto(f.p,ym)),0);
   const pagado = filas.reduce((t,f)=>t+(f.h ? Number(f.h.monto||0) : 0),0);
   const cnt = st => filas.filter(f=>f.st===st).length;
   const pct = total>0 ? pagado/total*100 : 0;
   $("#pgResumen").innerHTML = filas.length ? `
     <div class="pgsum"><span>Pagado <b class="pos">${fmt(pagado)}</b> de <b>${fmt(total)}</b></span>
-      <span style="color:var(--muted)">${total-pagado>0.004 ? "Falta "+fmt(total-pagado) : "✓ Todo pagado"}</span></div>
+      <span style="color:var(--muted)">${total-pagado>0.004 ? "Falta "+fmt(total-pagado) : filas.every(f=>f.h) ? "✓ Todo pagado" : filas.filter(f=>!f.h).length+" sin monto todavía"}</span></div>
     <div class="bar"><span style="width:${pct}%;background:var(--ok)"></span></div>
     <div class="pgstats">
       ${cnt("vencido")?`<span class="badge pag">${cnt("vencido")} vencido(s)</span>`:""}
@@ -1861,12 +1903,12 @@ function renderPagos(){
       let info = (p.tipo==="deuda"?"Deuda mensual":"Servicio") + " · día " + (Number(p.dia)||1);
       if(st==="vencido") info += " · venció el " + fechaSinAnio(v);
       if(st==="pronto"){ const dd = diasPara(v); info += dd===0 ? " · vence HOY" : dd===1 ? " · vence mañana" : " · vence en "+dd+" días"; }
-      if(st==="pagado" && h && Math.abs(Number(h.monto)-Number(p.monto||0))>0.004) info += " · normal "+fmt(p.monto);
+      if(!h && !pgMonto(p,ym)){ const a = pgAnterior(p,ym); info += " · falta poner el monto"+(a>0 ? " (anterior "+fmt(a)+")" : ""); }
       return `
       <div class="pgrow ${st}">
         <span class="pgico">${icoPago(p)}</span>
         <div class="pgtx"><b>${esc(p.nom)}</b><small>${info}</small></div>
-        <div class="pgm">${fmt(h ? h.monto : p.monto)}</div>
+        <div class="pgm">${fmt(h ? h.monto : pgMonto(p,ym))}</div>
         <div class="pgac">
           ${h ? `<button class="pgok" data-pgcel="${p.id}|${ym}" title="Ver o cambiar el valor de este mes">✓ ${fechaSinAnio(h.fecha)}</button>`
               : `<button class="btn sm" data-pgcel="${p.id}|${ym}">Pagar</button>`}
@@ -1910,7 +1952,7 @@ function renderPagosAnio(P){
       return `<td><button class="pgc ${st} ${PG_CELDA===p.id+"|"+ym?"sel":""}" data-pgcel="${p.id}|${ym}" title="${esc(tit)}">${txt}</button></td>`;
     }).join("");
     pagadoAnio += totP;
-    return `<tr><td class="pgn">${icoPago(p)} ${esc(p.nom)}<small>día ${Number(p.dia)||1} · ${fmt(p.monto)}</small></td>${celdas}
+    return `<tr><td class="pgn">${icoPago(p)} ${esc(p.nom)}<small>día ${Number(p.dia)||1}</small></td>${celdas}
       <td class="tot">${fmt(totP)}</td></tr>`;
   }).join("");
   $("#pgResumen").innerHTML = `
@@ -1942,7 +1984,11 @@ function pgBindComunes(P){
     const p = P.find(x=>x.id===b.dataset.pged); if(!p) return;
     PAGO_EDIT = p.id;
     $("#pgNom").value = p.nom; $("#pgTipo").value = p.tipo||"servicio"; $("#pgDia").value = p.dia||"";
-    $("#pgMonto").value = Number(p.monto||0)||""; $("#pgCat").value = p.cat||"Servicios"; $("#pgMedio").value = p.medio||S.medios[0];
+    /* el monto es del mes que se está viendo; si ya está pagado, del siguiente sin pagar */
+    let eym = PG_VISTA==="mes" ? PG_MES : hoyISO().slice(0,7);
+    while(pagoHecho(p,eym)) eym = ymAdd(eym,1);
+    PAGO_EDIT_YM = eym; $("#pgMontoLbl").textContent = "Monto de "+mesNom(eym)+" (L)";
+    $("#pgMonto").value = pgMonto(p,eym)||""; $("#pgCat").value = p.cat||"Servicios"; $("#pgMedio").value = p.medio||S.medios[0];
     $("#pgDesde").value = pagoDesde(p);
     $("#pgAdd").textContent = "Guardar cambios"; $("#pgCancel").style.display = "";
     $("#pgFormSum").textContent = "✎ Editando: "+p.nom;
@@ -1956,7 +2002,7 @@ function pgBindComunes(P){
   }));
 }
 function pgLimpiarForm(){
-  PAGO_EDIT = "";
+  PAGO_EDIT = ""; PAGO_EDIT_YM = ""; $("#pgMontoLbl").textContent = "Monto (L)";
   ["#pgNom","#pgDia","#pgMonto"].forEach(x=>$(x).value="");
   $("#pgTipo").value = "servicio";
   if(S.categorias.gasto.includes("Servicios")) $("#pgCat").value = "Servicios";
@@ -3243,6 +3289,7 @@ function instalada(){
 function renderPwa(){
   const b=$("#pwaInstalar"), e=$("#pwaEstado");
   if(!b||!e) return;
+  if(APP_AVISOS){ b.style.display="none"; e.textContent="✅ Estás usando la app de Android."; return; }
   if(instalada()){ b.style.display="none"; e.textContent="✅ Ya la estás usando como app instalada."; return; }
   if(PWA_PROMPT){ b.style.display=""; e.textContent="Tu navegador puede instalarla con un toque."; }
   else { b.style.display="none";
@@ -3251,10 +3298,11 @@ function renderPwa(){
       : "Usa el menú del navegador para agregarla a la pantalla de inicio."; }
 }
 function renderNoti(){
+  if(APP_AVISOS) $$("[data-soloweb]").forEach(x=>{ x.style.display="none"; });
   const e=$("#notiEstado"), on=$("#notiOn"), t=$("#notiTest");
   if(!e) return;
-  const p = ("Notification" in window) ? Notification.permission : "no";
-  const txt = {granted:"✅ Avisos activados en este navegador.",
+  const p = permisoNoti();
+  const txt = {granted: APP_AVISOS ? "✅ Avisos activados: todos los días a las 8 a. m. si algo vence en 3 días o ya venció." : "✅ Avisos activados en este navegador.",
                denied:"🚫 Bloqueados. Actívalos desde los permisos del sitio en tu navegador.",
                default:"Todavía no has dado permiso.",
                no:"Este navegador no soporta avisos."}[p];
@@ -3280,13 +3328,35 @@ function pagosPendientes(){
       if(est==="pagado" || est==="pendiente" && ym!==hoyYm) continue;
       const vence = diaVence(ym,p.dia);
       out.push({p, ym, est, vence, dias:diasPara(vence),
-                monto:Number(p.monto||p.normal||0), nom:p.nom});
+                monto:pgMonto(p,ym), nom:p.nom});
     }
   });
   return out.sort((a,b)=> a.vence<b.vence?-1:a.vence>b.vence?1:0);
 }
 
+/* ---- app Android: avisos nativos, suenan con la app cerrada ---- */
+const APP_AVISOS = !!(window.AndroidApp && window.AndroidApp.programarAvisos);
+function permisoNoti(){
+  if(APP_AVISOS) return window.AndroidApp.avisosActivos() ? "granted" : "default";
+  return ("Notification" in window) ? Notification.permission : "no";
+}
+/* le pasa al teléfono lo que falta pagar, hasta dos meses adelante */
+function avisosNativos(){
+  if(!APP_AVISOS) return;
+  const hoyYm = hoyISO().slice(0,7), out = [];
+  pagosS().forEach(p=>{
+    if(p.pausado) return;
+    const desde = pagoDesde(p);
+    for(let i=-12;i<=2;i++){
+      const ym = ymAdd(hoyYm,i);
+      if(ym>=desde && !pagoHecho(p,ym)) out.push({n:p.nom, m:pgMonto(p,ym), v:diaVence(ym,p.dia)});
+    }
+  });
+  window.AndroidApp.programarAvisos(JSON.stringify(out));
+}
+
 function renderAviso(){
+  try{ avisosNativos(); }catch(e){}
   const w = $("#avisoWrap"); if(!w) return;
   const lista = pagosPendientes();
   const venc  = lista.filter(x=>x.est==="vencido");
@@ -3294,7 +3364,7 @@ function renderAviso(){
   const pend  = lista.filter(x=>x.est==="pendiente");
   const total = r2(lista.reduce((a,x)=>a+x.monto,0));
 
-  const permiso = ("Notification" in window) ? Notification.permission : "no";
+  const permiso = permisoNoti();
   const btnNoti = permiso==="granted"
     ? `<button class="btn ghost sm" id="avProbar">🔔 Probar aviso</button>`
     : permiso==="denied"
@@ -3332,7 +3402,7 @@ function renderAviso(){
       <span class="ic">${ic}</span>
       <div class="cuerpo">
         <div class="tt">${titulo}</div>
-        <div class="sub">Suman <b>${fmt(total)}</b>. Márcalos en <b>Servicios Públicos → Pagos del mes</b>.</div>
+        <div class="sub">${total>0 ? `Suman <b>${fmt(total)}</b>.` : "Todavía no tienen monto."} Márcalos en <b>Servicios Públicos → Pagos del mes</b>.</div>
         <div class="items">${lista.slice(0,10).map(chip).join("")}
           ${lista.length>10?`<span class="it">+${lista.length-10} más</span>`:""}</div>
       </div>
@@ -3354,6 +3424,7 @@ function renderAviso(){
 
 /* ---- notificaciones del navegador ---- */
 function pedirPermisoNoti(){
+  if(APP_AVISOS){ window.AndroidApp.activarAvisos(); return; }
   if(!("Notification" in window)){ toast("Este navegador no soporta avisos"); return; }
   Notification.requestPermission().then(r=>{
     renderAviso();
@@ -3362,6 +3433,7 @@ function pedirPermisoNoti(){
   });
 }
 function notificarPendientes(forzar){
+  if(APP_AVISOS){ if(forzar) window.AndroidApp.probarAviso(); return; }
   if(!("Notification" in window) || Notification.permission!=="granted") return;
   const lista = pagosPendientes();
   const hoy = hoyISO();
@@ -3454,14 +3526,15 @@ $("#pgAdd").addEventListener("click",()=>{
   const monto = Math.max(0, Math.round(parseL($("#pgMonto").value)*100)/100);
   if(!nom){ toast("Escribe el nombre del pago"); $("#pgNom").focus(); return; }
   if(!(dia>=1 && dia<=31)){ toast("El día de pago va del 1 al 31"); $("#pgDia").focus(); return; }
-  const datos = {nom, tipo:$("#pgTipo").value, dia, monto, cat:$("#pgCat").value, medio:$("#pgMedio").value,
+  const datos = {nom, tipo:$("#pgTipo").value, dia, cat:$("#pgCat").value, medio:$("#pgMedio").value,
     desde: $("#pgDesde").value || hoyISO().slice(0,7)};
   pagosS();
   if(PAGO_EDIT){
-    const p = S.pagos.find(x=>x.id===PAGO_EDIT); if(p) Object.assign(p, datos);
+    const p = S.pagos.find(x=>x.id===PAGO_EDIT); 
+    if(p){ Object.assign(p, datos); pgPonMonto(p, PAGO_EDIT_YM, monto); if(monto>0) p.monto = monto; }
     toast("Pago actualizado");
   } else {
-    S.pagos.push(Object.assign({id:id()}, datos));
+    S.pagos.push(Object.assign({id:id(), monto}, datos)); pagosS();   /* pagosS reparte el monto en sus meses */
     toast(nom+" agregado a tus pagos del mes");
   }
   pgLimpiarForm(); $("#pgForm").open = false; save(); renderAll();
@@ -3607,6 +3680,7 @@ $("#impFile").addEventListener("change",e=>{
 });
 $("#wipe").addEventListener("click",()=>{
   if(!confirm("Se borrará todo lo de este dispositivo, incluida la contraseña (el respaldo en la nube no se toca). ¿Continuar?")) return;
+  if(APP_AVISOS) window.AndroidApp.programarAvisos("[]");
   localStorage.removeItem(KEY); localStorage.removeItem(OLDKEY); nubeOlvidarLocal();
   location.reload();
 });
@@ -4043,6 +4117,11 @@ function combinarDatos(B, D){
 
   const mapaPago = {};
   r.otros += unirLista(B.pagos = B.pagos||[], D.pagos, {clave:porNom, mapa:mapaPago});
+  B.pagosMonto = B.pagosMonto || {};
+  Object.entries(D.pagosMonto||{}).forEach(([ym, o])=>{
+    const M = B.pagosMonto[ym] = B.pagosMonto[ym] || {};
+    Object.entries(o||{}).forEach(([pid, v])=>{ const np = mapaPago[pid] || pid; if(!M[np]) M[np] = v; });
+  });
   B.pagosHechos = B.pagosHechos || {};
   Object.entries(D.pagosHechos||{}).forEach(([ym, o])=>{
     B.pagosHechos[ym] = B.pagosHechos[ym] || {};
@@ -4217,6 +4296,8 @@ function aplicarRepetidos(grupos){
     for(let i = g.L.a.length-1; i >= 0; i--) if(fuera.has(g.L.a[i].id)) g.L.a.splice(i, 1);
   });
   /* arreglar referencias */
+  Object.values(S.pagosMonto||{}).forEach(o=>Object.keys(o).forEach(pid=>{
+    if(mapa[pid]){ if(!o[mapa[pid]]) o[mapa[pid]] = o[pid]; delete o[pid]; } }));
   Object.values(S.pagosHechos||{}).forEach(o=>{
     Object.keys(o).forEach(pid=>{
       const h = o[pid];
@@ -4479,6 +4560,7 @@ $("#gPass2").addEventListener("keydown", e=>{ if(e.key==="Enter") $("#gCreate").
 $("#gReset").addEventListener("click", e=>{
   e.preventDefault();
   if(!confirm("Se borrarán TODOS los datos guardados en este dispositivo y empezarás de cero (el respaldo en la nube no se toca). ¿Continuar?")) return;
+  if(APP_AVISOS) window.AndroidApp.programarAvisos("[]");
   localStorage.removeItem(KEY); localStorage.removeItem(OLDKEY); nubeOlvidarLocal(); location.reload();
 });
 
