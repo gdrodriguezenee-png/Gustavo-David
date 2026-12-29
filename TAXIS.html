@@ -300,7 +300,7 @@
             <datalist id="acreedor-list"></datalist>
             <label style="margin-top:10px">¿Para cuándo lo vas a pagar? (opcional)</label>
             <input type="date" id="f-vence">
-            <p class="mini" style="margin:8px 0 0">Te saldrá un aviso arriba hasta que marques <b>✅ Ya pagué</b>.</p>
+            <p class="mini" style="margin:8px 0 0">Te saldrá un aviso hasta que marques <b>✅ Ya pagué</b>. Solo cuenta la compra; la <b>mano de obra</b> no se incluye.</p>
           </div>
         </div>
 
@@ -376,7 +376,7 @@
     </div>
   </section>
 
-  <footer>🚕 Finanzas Taxi · app local, sin conexión · tus datos y fotos nunca salen de tu equipo · v28-dic-b</footer>
+  <footer>🚕 Finanzas Taxi · app local, sin conexión · tus datos y fotos nunca salen de tu equipo · v29-dic</footer>
 </div>
 
 <div class="overlay" id="overlay" onclick="this.classList.remove('show')"><img id="overlay-img" src="" alt=""></div>
@@ -947,7 +947,7 @@ function render(){
           ${photoCache[t.id]?`<a class="clip" title="Ver factura" onclick="viewPhoto('${t.id}')">📎</a>`:''}</div>
         ${t.parts&&t.parts.length?`<div class="muted" style="font-size:12px">🔧 ${t.parts.map(p=>esc(p.name)).join(', ')}</div>`:''}
         ${t.note?('<div class="muted" style="font-size:12px">'+esc(t.note)+'</div>'):''}
-        ${t.type==='gasto'&&t.debe?`<div class="debe-tag ${debeAtrasado(t)?'atr':''}">⏳ Se lo debes a ${esc(t.acreedor)}${t.vence?' · pagar el '+fmtDate(t.vence):''}</div>`:''}
+        ${t.type==='gasto'&&t.debe?`<div class="debe-tag ${debeAtrasado(t)?'atr':''}">⏳ Le debes ${money(montoDebe(t))} a ${esc(t.acreedor)}${t.vence?' · pagar el '+fmtDate(t.vence):''}</div>`:''}
       </td>
       <td><span class="pill">${esc(t.cat)}</span></td>
       <td class="amt ${t.type==='ingreso'?'in':'ex'}">${t.type==='ingreso'?'+':'−'}${money(t.amount).replace('-','')}</td>
@@ -1032,19 +1032,22 @@ function renderMaint(){
 
 /* ================= Gastos pendientes de pago (deudas) ================= */
 function gastosDebe(){ return state.txs.filter(t=>t.type==='gasto'&&t.debe).sort((a,b)=>(a.vence||a.date).localeCompare(b.vence||b.date)); }
+/* Lo que se debe es solo la compra: la mano de obra se paga aparte (si el gasto es solo mano de obra, se debe completo) */
+function montoDebe(t){ const m=Math.round((t.amount-(t.labor||0))*100)/100; return m>0?m:t.amount; }
+function detalleDebe(t){ return (t.parts||[]).map(p=>p.name).filter(Boolean).join(', ')||t.cat; }
 function debeAtrasado(t){ return !!(t.vence && t.vence<todayISO()); }
 function pagarGasto(id){
   const t=state.txs.find(x=>x.id===id); if(!t) return;
-  if(!confirm('¿Ya le pagaste '+money(t.amount)+' a '+(t.acreedor||'—')+'?')) return;
+  if(!confirm('¿Ya le pagaste '+money(montoDebe(t))+' a '+(t.acreedor||'—')+'?')) return;
   t.debe=false; t.pagado=todayISO(); save(); renderAll();
 }
 /* Pasa las deudas a la app Android para el aviso diario de las 7:00 a. m. */
 function avisarApp(d){
   if(!(window.TaxiApp && TaxiApp.setDeudas)) return;
-  const pq={}; d.forEach(t=>{ pq[t.acreedor]=(pq[t.acreedor]||0)+t.amount; });
-  const json=JSON.stringify({ n:d.length, total:money(d.reduce((s,t)=>s+t.amount,0)),
+  const pq={}; d.forEach(t=>{ pq[t.acreedor]=(pq[t.acreedor]||0)+montoDebe(t); });
+  const json=JSON.stringify({ n:d.length, total:money(d.reduce((s,t)=>s+montoDebe(t),0)),
     porQuien:Object.entries(pq).sort((a,b)=>b[1]-a[1]).map(([q,v])=>q+': '+money(v)),
-    detalle:d.map(t=>money(t.amount)+' a '+t.acreedor+' — '+t.cat+(t.veh?' · '+t.veh:'')+(t.vence?' · pagar el '+fmtDate(t.vence):'')) });
+    detalle:d.map(t=>money(montoDebe(t))+' a '+t.acreedor+' — '+detalleDebe(t)+(t.veh?' · '+t.veh:'')+(t.vence?' · pagar el '+fmtDate(t.vence):'')) });
   try{ TaxiApp.setDeudas(json); }catch(e){}
 }
 function probarAviso(){
@@ -1055,8 +1058,8 @@ function renderDebeAlert(){
   const el=document.getElementById('debe-alert'); if(!el) return;
   const d=gastosDebe(); avisarApp(d);
   if(!d.length){ el.style.display='none'; el.innerHTML=''; return; }
-  const tot=d.reduce((s,t)=>s+t.amount,0);
-  const porQuien={}; d.forEach(t=>{ porQuien[t.acreedor]=(porQuien[t.acreedor]||0)+t.amount; });
+  const tot=d.reduce((s,t)=>s+montoDebe(t),0);
+  const porQuien={}; d.forEach(t=>{ porQuien[t.acreedor]=(porQuien[t.acreedor]||0)+montoDebe(t); });
   const resumen=Object.entries(porQuien).sort((a,b)=>b[1]-a[1]).map(([q,v])=>esc(q)+': <b>'+money(v)+'</b>').join(' · ');
   el.style.display='block';
   el.innerHTML='<div class="ttl">💸 Gastos por pagar ('+d.length+') — debes '+money(tot)+'</div>'+
@@ -1064,7 +1067,7 @@ function renderDebeAlert(){
     d.map(t=>{
       const atr=debeAtrasado(t), dias=atr?daysBetween(t.vence,todayISO()):0;
       const cuando = t.vence ? (atr?`<span class="atr">ATRASADO ${dias} día${dias===1?'':'s'}</span>`:(t.vence===todayISO()?'<span class="atr">vence HOY</span>':'pagar el '+fmtDate(t.vence))) : 'desde el '+fmtDate(t.date);
-      return `<li><span>Le debes <b>${money(t.amount)}</b> a <b>${esc(t.acreedor)}</b> — ${esc(t.cat)}${t.veh?' · '+esc(t.veh):''} · ${cuando}</span><button class="pay" onclick="pagarGasto('${t.id}')">✅ Ya pagué</button></li>`;
+      return `<li><span>Le debes <b>${money(montoDebe(t))}</b> a <b>${esc(t.acreedor)}</b> — ${esc(detalleDebe(t))}${t.veh?' · '+esc(t.veh):''} · ${cuando}</span><button class="pay" onclick="pagarGasto('${t.id}')">✅ Ya pagué</button></li>`;
     }).join('')+'</ul>'+
     (window.TaxiApp&&TaxiApp.probarAviso ? '<div class="mini" style="margin-top:8px">🔔 Te lo recuerdo todos los días a las 7:00 a. m. <button class="btn sm ghost" onclick="probarAviso()">Probar aviso</button></div>' : '');
 }
